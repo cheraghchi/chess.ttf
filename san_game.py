@@ -1,0 +1,337 @@
+"""Reusable GSUB stages for interpreting ordinary algebraic position edits."""
+
+from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup, single_lookup
+import chess_castle
+import san_lex
+import san_path
+import san_pins
+import san_safety
+
+KINDS = "PNBRQK"
+BOARD_MOVERS = PIECES[1:]
+DUAL_MODES = ("both", "split", "center")
+SAN_QUEUES = ("sanQueueW", "sanQueueB", "sanQueueWEP", "sanQueueBEP")
+QUEUE_ROLES = {
+    "W": ("sanQueueW", "sanQueueWEP", "sanTrialW", "sanCommitW", "sanCommitWEP", "sanIllegalW", "sanAmbigW"),
+    "B": ("sanQueueB", "sanQueueBEP", "sanTrialB", "sanCommitB", "sanCommitBEP", "sanIllegalB", "sanAmbigB"),
+}
+EXTRA_PANELS = {
+    "panelIllegal": "ILLEGAL MOVE",
+    "panelAmbiguous": "ADD ORIGIN",
+    "panelSpecial": "SPECIAL MOVE",
+    "panelLimit": "MOVE LIMIT",
+    "panelCheckLimit": "CHECK / MOVE LIMIT",
+}
+
+
+def glyph_names(history=False):
+    intermediates = [prefix + suffix for prefix in ("sanHalf", "sanLast")
+                     for suffix in ("W", "B", "WEP", "BEP")]
+    dual = [name for mode in DUAL_MODES for name in (
+        f"sanStart{mode.title()}", f"sanPaste{mode.title()}", f"{mode}Flag",
+    )] if history else []
+    return ["sanStart", "sanStartBlack", "sanPasteBlack", *dual,
+            *(chess_castle.glyph_names() if history else []),
+            *[v for roles in QUEUE_ROLES.values() for v in roles], *intermediates,
+            *san_lex.glyph_names()]
+
+
+def glyphs_with_text():
+    # Input left after an error or the move limit remains visibly readable.
+    entries = {"sanAny": ""}
+    for i in range(8):
+        entries[f"sanFile{i}"] = chr(ord("a") + i)
+        entries[f"sanRank{i}"] = str(i + 1)
+    for p in KINDS:
+        entries[f"sanKind.{p}"] = "" if p == "P" else p
+        entries[f"sanKind.{p}x"] = (" " if p == "P" else p) + "x"
+    for i in range(SLOTS):
+        coordinate = f"{chr(ord('a') + i % 8)}{i // 8 + 1}"
+        entries[f"sanCoord{i:02}"] = coordinate
+        entries[f"sanSquare{i:02}"] = coordinate
+    return entries
+
+
+def states(filter_pinned=True):
+    return san_path.states() | san_safety.states() | (san_pins.states() if filter_pinned else {})
+
+
+def _declare(label, glyphs):
+    return f"@{label} = {group(glyphs)};"
+
+
+def _simple_declarations():
+    result = [
+        _declare("SANQuiet", [f"sanKind.{p}" for p in KINDS]),
+        _declare("SANCapture", [*[f"sanKind.{p}x" for p in KINDS], "sanKind.BPx"]),
+        "@SANAnyKind = [@SANQuiet @SANCapture];",
+        _declare("SANCoordinates", [f"sanCoord{i:02}" for i in range(SLOTS)]),
+        _declare("SANQualifiers", ["sanAny", *[f"sanFile{i}" for i in range(8)], *[f"sanRank{i}" for i in range(8)],
+                                    *[f"sanSquare{i:02}" for i in range(SLOTS)]]),
+        _declare("SANWhiteQueue", SAN_QUEUES[::2]),
+        _declare("SANBlackQueue", SAN_QUEUES[1::2]),
+        "@SANQueues = [@SANWhiteQueue @SANBlackQueue];",
+        _declare("SANCommit", ["sanCommitW", "sanCommitB", "sanCommitWEP", "sanCommitBEP"]),
+        f"@SANBase = {board_class(('tile',), PIECES)};",
+        f"@SANYES = {board_class(('sanYes',), BOARD_MOVERS)};",
+        f"@SANLifted = {board_class(('sanLift',), BOARD_MOVERS)};",
+        f"@SANLiftPawn = {board_class(('sanLift',), 'Pp')};",
+        f"@SANLiftBishop = {board_class(('sanLift',), 'Bb')};",
+        f"@SANWhiteKingLift = {board_class(('sanLift',), 'K')};",
+        f"@SANBlackKingLift = {board_class(('sanLift',), 'k')};",
+        f"@SANOtherLift = {board_class(('sanLift',), 'PNBRQpnbrq')};",
+        f"@SANLanding = {board_class(('sanTarget',), PIECES)};",
+        f"@SANPut = {board_class(('sanPut',), PIECES)};",
+        f"@SANKWhite = {board_class(('sanKWhite',), PIECES)};",
+        f"@SANKBlack = {board_class(('sanKBlack',), PIECES)};",
+        "@SANCombinedLanding = [@SANPut @SANKWhite @SANKBlack];",
+        "@SANPair = [@SANLifted @SANLanding @SANCombinedLanding];",
+        f"@SANWhiteKing = {board_class(('tile',), 'K')};",
+        f"@SANBlackKing = {board_class(('tile',), 'k')};",
+        "@SANBothKings = [@SANWhiteKing @SANBlackKing];",
+        _declare("SANBadKing", [name(state, i, p)
+                               for state, symbols in (("sanBadWatch", "Kk"), ("sanBadW", PIECES), ("sanBadB", PIECES))
+                               for i in range(SLOTS) for p in symbols]),
+    ]
+    for piece in BOARD_MOVERS:
+        label = piece if piece.isupper() else "dark" + piece.upper()
+        result.append(f"@SANLift{label} = {board_class(('sanLift',), piece)};")
+    for i in range(SLOTS):
+        result.append(single_lookup(f"sanMakeSource{i:02}", at(i, BOARD_MOVERS), at(i, BOARD_MOVERS, ("sanTry",))))
+        result.append(single_lookup(f"sanMakeTarget{i:02}", at(i), at(i, PIECES, ("sanTarget",))))
+    return result
+
+
+def _select():
+    for i in range(SLOTS):
+        tail = " ".join(f"@Sq{k:02}" for k in range(i + 1, SLOTS))
+        context = f" {tail} " if tail else " "
+        qualifier = group(["sanAny", f"sanFile{i % 8}", f"sanRank{i // 8}", f"sanSquare{i:02}"])
+        for white in (True, False):
+            queue = "@SANWhiteQueue" if white else "@SANBlackQueue"
+            for piece in KINDS:
+                symbol = piece if white else piece.lower()
+                alternate = ["sanKind.BPx"] if piece == "B" or (piece == "P" and i % 8 == 1) else []
+                kinds = group([f"sanKind.{piece}", f"sanKind.{piece}x", *alternate])
+                yield f"    sub {at(i, symbol)}' lookup sanMakeSource{i:02}{context}{queue} {kinds} {qualifier} @SANCoordinates;"
+            opposing = "pnbrq" if white else "PNBRQ"
+            for pieces, kinds in ((".", "@SANQuiet"), (opposing, "@SANCapture")):
+                yield f"    sub {at(i, pieces)}' lookup sanMakeTarget{i:02}{context}{queue} {kinds} @SANQualifiers sanCoord{i:02};"
+
+
+def definitions(filter_pinned=True, history_turns=0):
+    history_definitions = []
+    if history_turns:
+        import chess_history
+        history_definitions = chess_history.definitions(history_turns)
+    return [
+        *san_lex.definitions(),
+        *_simple_declarations(),
+        _declare("SANScratch", [name(state, slot, value)
+                                for state, symbols in states(filter_pinned).items()
+                                for slot in range(SLOTS) for value in symbols]),
+        *san_path.definitions(),
+        *(san_pins.definitions() if filter_pinned else []),
+        *san_safety.definitions(board_marks=bool(history_turns)),
+        "@SANSafetyInput = [@SanSafetyKingWhite @SanSafetyKingBlack];",
+        *named_lookup("sanSharedGeometry", san_path.dispatch(), extension=False),
+        *named_lookup("sanSharedSafety", san_safety.dispatch(), extension=False),
+        *named_lookup("sanSharedDestination", _commit(),
+                      lookup_flag="UseMarkFilteringSet @SANPair", extension=False),
+        *named_lookup("sanSharedRestore", _restore(filter_pinned), extension=False),
+        *history_definitions,
+        *(chess_castle.definitions() if history_turns else []),
+        *named_lookup("sanSelectSquares", _select(),
+                      lookup_flag="UseMarkFilteringSet @Board" if history_turns else "0"),
+    ]
+
+
+def _command_targets(history):
+    defaults = (("chess", "sanStart"), ("pgn", san_lex.PASTE_START))
+    if not history:
+        return (("chessb", "sanStartBlack"), ("pgnb", "sanPasteBlack"), *defaults)
+    dual = [(f"{mode}{command}", f"{target}{mode.title()}")
+            for mode in DUAL_MODES for command, target in (("chess", "sanStart"), ("pgn", "sanPaste"))]
+    return (*defaults, ("flipchess", "sanStartBlack"), ("flippgn", "sanPasteBlack"), *dual)
+
+
+def _literal(char):
+    return f"uni{ord(char):04X}"
+
+
+def command_definitions(continuations):
+    """Keep command edits callable only within a completed escape match."""
+    commands = _command_targets(history=True)
+    letters = "".join(command for command, _ in commands)
+    erased = group([_literal(char) for char in letters + letters.upper()])
+    return [
+        _declare("SANCommandContinuation", continuations),
+        single_lookup("sanEraseCommandGlyph", erased, "sanLexDrop"),
+        *(single_lookup("sanOpen" + command.title(), "uni005C", target) for command, target in commands),
+    ]
+
+
+def setup(start, history=False, extra_spaces=()):
+    """Run the lexer before expanding the board and enter White's move queue."""
+    def pattern(word):
+        return [group([_literal(char), _literal(char.upper())]) for char in word]
+
+    escape = "uni005C"
+    commands = _command_targets(history)
+    orientations = [
+        "    sub sanStartBlack by reverseFlag sanStart;",
+        f"    sub sanPasteBlack by reverseFlag {san_lex.PASTE_START};",
+    ]
+    if history:
+        for mode in DUAL_MODES:
+            orientations += [
+                f"    sub sanStart{mode.title()} by {mode}Flag sanStart;",
+                f"    sub sanPaste{mode.title()} by {mode}Flag {san_lex.PASTE_START};",
+            ]
+    if history:
+        entries = []
+        for command, _ in commands:
+            lookup = "sanOpen" + command.title()
+            ending = pattern(command)
+            stem = " ".join(f"{glyph}'" for glyph in [escape, *ending])
+            entries.append(f"    ignore sub {stem} @SANCommandContinuation;")
+            tail = " ".join(f"{glyph}' lookup sanEraseCommandGlyph" for glyph in ending)
+            entries.append(f"    sub {escape}' lookup {lookup} {tail};")
+        rules = named_lookup("sanEscape", entries, extension=False)
+        rules += named_lookup("sanTrimCommand", ["    sub sanLexDrop by NULL;"], extension=False)
+    else:
+        rules = named_lookup("sanEscape", [
+            f"    sub {' '.join([escape, *pattern(command)])} by {target};" for command, target in commands
+        ], extension=False)
+    snapshot = " ".join([*(["scoreOpened"] if history else []), "panel", *start, "sanQueueW"])
+    return [
+        *rules,
+        *named_lookup("sanOrientEscape", orientations, extension=False),
+        *san_lex.program(commit=history, extra_spaces=extra_spaces),
+        *named_lookup("sanOpenBoard", [f"    sub sanStart by {snapshot};"], extension=False),
+    ]
+
+
+def _arrange():
+    for source, target in (("@SANWhiteKingLift", "@SANKWhite"),
+                           ("@SANBlackKingLift", "@SANKBlack"), ("@SANOtherLift", "@SANPut")):
+        yield f"    sub {source} @SANLanding' by {target};"
+        yield f"    sub @SANLanding' {source} by {target};"
+
+
+def _commit():
+    for piece in BOARD_MOVERS:
+        label = piece if piece.isupper() else "dark" + piece.upper()
+        # Each old occupant on a square maps to the new piece on that square.
+        result = "[" + " ".join(name("tile", i, piece) for i in range(SLOTS) for _ in PIECES) + "]"
+        source = f"@SANLift{label}"
+        target = f"@SANK{('White' if piece == 'K' else 'Black')}" if piece.upper() == "K" else "@SANPut"
+        yield f"    sub {source} {target}' @SANCommit by {result};"
+        yield f"    sub {target}' {source} @SANCommit by {result};"
+
+
+def _track_ep():
+    for file in range(8):
+        for side, src, dst, pawn in (("W", 8 + file, 24 + file, "P"), ("B", 48 + file, 32 + file, "p")):
+            yield f"    sub {name('sanLift', src, pawn)} {name('sanPut', dst, '.')} sanCommit{side}' by sanCommit{side}EP;"
+
+
+def _clear():
+    empty = "[" + " ".join(name("tile", i, ".") for i in range(SLOTS) for _ in BOARD_MOVERS) + "]"
+    return f"    sub @SANLifted' @SANCommit by {empty};"
+
+
+def _restore(filter_pinned):
+    for state, symbols in states(filter_pinned).items():
+        yield f"    sub {board_class((state,), symbols)} by {board_class(('tile',), symbols)};"
+
+
+def program(turn_count, filter_pinned=True, history=False):
+    if history:
+        import chess_history
+    rules = chess_castle.initialize() if history else []
+    for turn in range(turn_count):
+        def run(label, entries, flag="0"):
+            return named_lookup(f"san{label}{turn:02}", entries, lookup_flag=flag, extension=False)
+
+        rules += run("Select", [
+            *(["    sub @CastleProbeOrigins' lookup castleMark lookup sanSelectSquares;"] if history else []),
+            "    sub @SANBase' lookup sanSelectSquares;",
+        ])
+        rules += run("Geometry", ["    sub @sanPathCandidates' lookup sanSharedGeometry;"])
+        if filter_pinned:
+            rules += run("FindPins", san_pins.find())
+            rules += run("PermitPin", san_pins.allow())
+        rules += run("Lift", [
+            "    ignore sub @SANYES' @SANYES;",
+            "    ignore sub @SANYES @SANYES';",
+            "    sub @SANYES' @SANQueues by @SANLifted;",
+        ], "UseMarkFilteringSet @SANYES")
+        rules += run("Trial", [
+            "    sub @SANLifted @SANWhiteQueue' by sanTrialW;",
+            "    sub @SANLifted @SANBlackQueue' by sanTrialB;",
+        ], "UseMarkFilteringSet @SANLifted")
+        rules += run("Arrange", _arrange(), "UseMarkFilteringSet @SANPair")
+        watch = []
+        for side, friendly, enemy, king in (("W", "White", "Black", "K"), ("B", "Black", "White", "k")):
+            watched = board_class(("sanWatch",), king)
+            watch.extend([
+                f"    sub @SAN{friendly}King' @SAN{enemy}King sanTrial{side} by {watched};",
+                f"    sub @SAN{friendly}King' sanTrial{side} by {watched};",
+            ])
+        rules += run("Watch", watch, "UseMarkFilteringSet @SANBothKings")
+        rules += run("Safety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"])
+        rules += run("RejectSafety", [
+            "    sub @SANBadKing sanTrialW' by sanIllegalW;",
+            "    sub @SANBadKing sanTrialB' by sanIllegalB;",
+            "    sub [sanTrialW sanTrialB]' @SANAnyKind by [sanCommitW sanCommitB];",
+            *(chess_castle.reject_unsafe() if history else []),
+        ], "UseMarkFilteringSet @SANBadKing")
+        rules += run("ResolveB", [
+            "    sub @SANLiftPawn @SANCommit sanKind.BPx' by sanKind.Px;",
+            "    sub @SANLiftPawn @SANCommit sanKind.Px sanAny' by sanFile1;",
+            "    sub @SANLiftBishop @SANCommit sanKind.BPx' by sanKind.Bx;",
+        ], "UseMarkFilteringSet @SANLifted")
+        rules += run("TrackEnPassant", _track_ep(), "UseMarkFilteringSet @SANPair")
+        rules += run("Destination", ["    sub @SANCombinedLanding' lookup sanSharedDestination;"])
+        rules += run("ClearOrigin", [_clear()], "UseMarkFilteringSet @SANLifted")
+        rules += run("Ambiguity", [
+            "    sub @SANYES @SANYES @SANWhiteQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanAmbigW;",
+            "    sub @SANYES @SANYES @SANBlackQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanAmbigB;",
+            "    sub @SANWhiteQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanIllegalW;",
+            "    sub @SANBlackQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanIllegalB;",
+            *(["    sub @SANWhiteQueue' @CastleNotation by sanIllegalW;",
+               "    sub @SANBlackQueue' @CastleNotation by sanIllegalB;"] if history else []),
+        ], "UseMarkFilteringSet @SANYES")
+        rules += run("Restore", ["    sub @SANScratch' lookup sanSharedRestore;"])
+        if history:
+            rules += run("Castling", [
+                "    sub @CastleMoveOrigins' lookup castlePlace;",
+                "    sub @CastleRights' lookup castleReview;",
+            ])
+            rules += chess_history.finish_move(turn)
+            continue
+        for name_, source, next_stage, token in (
+            ("Kind", "sanCommit", "sanHalf", "@SANAnyKind"),
+            ("Qualifier", "sanHalf", "sanLast", "@SANQualifiers"),
+            ("Coordinate", "sanLast", "sanQueue", "@SANCoordinates"),
+        ):
+            entries = []
+            for suffix in ("W", "B", "WEP", "BEP"):
+                other = ("B" if suffix[0] == "W" else "W") + suffix[1:]
+                destination = other if name_ == "Kind" else suffix
+                entries.append(f"    sub {source}{suffix} {token} by {next_stage}{destination};")
+            rules += run("Consume" + name_, entries)
+    if history:
+        rules += chess_castle.clear()
+    rules += named_lookup("sanReportRefusal", [
+        "    sub panel' [sanIllegalW sanIllegalB] by panelIllegal;",
+        "    sub panel' [sanAmbigW sanAmbigB] by panelAmbiguous;",
+        "    sub panel' @SANQueues [sanCastleK sanCastleQ] by panelSpecial;",
+    ], lookup_flag="IgnoreMarks", extension=False)
+    rules += named_lookup("sanResultQueue", [
+        "    sub [sanQueueW sanIllegalW sanAmbigW] by queueW;",
+        "    sub [sanQueueB sanIllegalB sanAmbigB] by queueB;",
+        "    sub [sanQueueWEP sanQueueBEP] by [queueWEP queueBEP];",
+    ], extension=False)
+    return rules

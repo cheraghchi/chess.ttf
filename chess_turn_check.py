@@ -1,0 +1,110 @@
+"""Annotate shortlisted moves that give check using reversible board probes."""
+
+from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup, single_lookup
+import chess_turn_display as display
+
+VICTIMS = ".PNBRQpnbrq"
+TRIAL_FROM = tuple(f"turnCheckOrigin{i:02}" for i in range(SLOTS))
+TRIAL_TO = tuple(f"turnCheckDestination{i:02}" for i in range(SLOTS))
+BACKUPS = [name("turnCheckBackup", i, p) for i in range(SLOTS) for p in VICTIMS]
+
+
+def glyphs():
+    yield from ((glyph, None, 0) for glyph in (*TRIAL_FROM, *TRIAL_TO, *BACKUPS))
+
+
+def definitions():
+    result = [
+        f"@TurnCheckOrigins = {group(TRIAL_FROM)};",
+        f"@TurnCheckDestinations = {group(TRIAL_TO)};",
+        f"@TurnCheckBackups = {group(BACKUPS)};",
+        "@TurnCheckMarks = [@TurnCheckOrigins @TurnCheckDestinations @TurnCheckBackups];",
+        "@TurnCheckFocus = [@TurnMoveOrdinals @TurnMoveFromCodes @TurnMoveToCodes];",
+        "@TurnCheckNotice = [@SanSafetyBadWatch @TurnCheckDestinations];",
+        "@TurnCheckRollback = [@SANBase @TurnCheckBackups];",
+        "@TurnCheckPair = [@SANLifted @SANLanding];",
+        f"@TurnCheckWhiteLift = {board_class(('sanLift',), 'PNBRQK')};",
+        f"@TurnCheckBlackLift = {board_class(('sanLift',), 'pnbrqk')};",
+        "@TurnCheckKings = [@SANBothKings @TurnCheckWhiteLift @TurnCheckBlackLift];",
+        single_lookup("turnCheckFocusFrom", "@TurnMoveFromCodes", "@TurnCheckOrigins"),
+        single_lookup("turnCheckFocusTo", "@TurnMoveToCodes", "@TurnCheckDestinations"),
+        single_lookup("turnCheckLift", board_class(("tile",), PIECES[1:]), "@SANLifted"),
+        single_lookup("turnCheckLand", board_class(("tile",), VICTIMS), board_class(("sanTarget",), VICTIMS)),
+        single_lookup("turnCheckWatch", board_class(("tile",), "Kk"), board_class(("sanWatch",), "Kk")),
+    ]
+    dispatch = []
+    for i in range(SLOTS):
+        result.append(f"@TurnCheckSquare{i:02} = [@Sq{i:02} {TRIAL_FROM[i]} {TRIAL_TO[i]}];")
+        entries = []
+        for tag, lookup, symbols in (
+            (TRIAL_FROM[i], "turnCheckLift", PIECES[1:]),
+            (TRIAL_TO[i], "turnCheckLand", VICTIMS),
+        ):
+            tile = at(i, symbols)
+            entries += [f"    sub {tile}' lookup {lookup} {tag};",
+                        f"    sub {tag} {tile}' lookup {lookup};"]
+        result += named_lookup(f"turnCheckSquare{i:02}", entries,
+                               lookup_flag=f"UseMarkFilteringSet @TurnCheckSquare{i:02}", extension=False)
+        dispatch.append(f"    sub {at(i)}' lookup turnCheckSquare{i:02};")
+    result += named_lookup("turnCheckChooseSquares", dispatch, extension=False)
+
+    place = []
+    for piece in PIECES[1:]:
+        role = piece if piece.isupper() else "dark" + piece.upper()
+        opponents = ".pnbrq" if piece.isupper() else ".PNBRQ"
+        result += named_lookup(f"turnCheckPlace{role}", [
+            f"    sub {name('sanTarget', i, old)} by {name('tile', i, piece)} {name('turnCheckBackup', i, old)};"
+            for i in range(SLOTS) for old in opponents
+        ], extension=False)
+        place += [
+            f"    sub @SANLift{role} @SANLanding' lookup turnCheckPlace{role};",
+            f"    sub @SANLanding' lookup turnCheckPlace{role} @SANLift{role};",
+        ]
+    result += named_lookup("turnCheckPlacePiece", place,
+                           lookup_flag="UseMarkFilteringSet @TurnCheckPair", extension=False)
+    watch = []
+    for side, opponent in (("White", "Black"), ("Black", "White")):
+        target = f"@SAN{opponent}King' lookup turnCheckWatch"
+        for between in ("", f"@SAN{side}King "):
+            watch.extend([
+                f"    sub @TurnCheck{side}Lift {between}{target};",
+                f"    sub {target} {between}@TurnCheck{side}Lift;",
+            ])
+    result += named_lookup("turnCheckWatchOpponent", watch,
+                           lookup_flag="UseMarkFilteringSet @TurnCheckKings", extension=False)
+    result += named_lookup("turnCheckRecordPlus", [
+        f"    sub {glyph} by {glyph} {display.NOTES['+']};" for glyph in TRIAL_TO
+    ], extension=False)
+    result += named_lookup("turnCheckShowPlus", [
+        "    sub @SanSafetyBadWatch @TurnCheckDestinations' lookup turnCheckRecordPlus;",
+        "    sub @TurnCheckDestinations' lookup turnCheckRecordPlus @SanSafetyBadWatch;",
+    ], lookup_flag="UseMarkFilteringSet @TurnCheckNotice", extension=False)
+    result += named_lookup("turnCheckReplaceOccupant", [
+        "    sub @SANBase' @TurnCheckBackups by NULL;",
+    ], lookup_flag="UseMarkFilteringSet @TurnCheckRollback", extension=False)
+    result += named_lookup("turnCheckRestoreOccupant", [
+        f"    sub @TurnCheckBackups by {board_class(('tile',), VICTIMS)};",
+        "    sub @TurnCheckOrigins by @TurnMoveFromCodes;",
+        "    sub @TurnCheckDestinations by @TurnMoveToCodes;",
+    ], extension=False)
+    return result
+
+
+def program():
+    result = []
+    for i, ordinal in enumerate(display.ORDINALS):
+        stages = (
+            ("Focus", [f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
+                       "@TurnMoveToCodes' lookup turnCheckFocusTo;"], "UseMarkFilteringSet @TurnCheckFocus"),
+            ("Select", ["    sub @SANBase' lookup turnCheckChooseSquares;"], "0"),
+            ("Place", ["    sub @SANLanding' lookup turnCheckPlacePiece;"], "0"),
+            ("Watch", ["    sub @SANBothKings' lookup turnCheckWatchOpponent;"], "0"),
+            ("Safety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
+            ("Annotate", ["    sub @TurnCheckDestinations' lookup turnCheckShowPlus;"], "0"),
+            ("Remove", ["    sub @SANBase' lookup turnCheckReplaceOccupant;"], "0"),
+            ("Restore", ["    sub @TurnCheckMarks' lookup turnCheckRestoreOccupant;",
+                         "    sub @SANScratch' lookup sanSharedRestore;"], "0"),
+        )
+        for stage, rules, flag in stages:
+            result += named_lookup(f"turnCheck{stage}{i:02}", rules, lookup_flag=flag, extension=False)
+    return result

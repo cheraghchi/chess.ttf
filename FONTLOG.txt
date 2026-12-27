@@ -1,0 +1,33 @@
+FONTLOG for Chess
+================
+
+Font information
+----------------
+Mahdi Cheraghchi created Chess. The font draws a chessboard and score from editable
+move text. Its OpenType rules replay moves, validate the position, and display
+legal move choices in compatible text editors.
+
+Provenance and changes
+----------------------
+Chess was created by Mahdi Cheraghchi using generative AI tools.
+
+Chess uses the official Inter 4.1 release for its regular text face and lettering
+within the game. The Chess build adds board and piece artwork, move replays, the
+score, player views, and move queries to the Inter-based face. See
+reference/SOURCES.md for the exact source files and checksums.
+
+Release history
+---------------
+1.246 · Add move entry after the shortlist query marker. Package the
+        build sources under OFL 1.1 with the Chess creator credit and
+        the upstream Inter notices.
+
+Acknowledgments
+---------------
+Mahdi Cheraghchi created the Chess contributions. Rasmus Andersson and The Inter
+Project Authors are credited for the Inter outlines and type design.
+
+License
+-------
+Chess is distributed under the SIL Open Font License, Version 1.1. See OFL.txt
+for the copyright notices, Inter trademark notice, and full license.

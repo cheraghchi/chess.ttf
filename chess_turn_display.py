@@ -1,0 +1,176 @@
+"""Place a bounded list of playable move notation in the query pane."""
+
+from pathops import Path
+
+from board_art import (
+    HISTORY_ADVANCE,
+    HISTORY_FOOTER_X,
+    TURN_SHORTLIST_EMPTY_STATUS,
+    TURN_SHORTLIST_ROWS,
+    TURN_SHORTLIST_STATUS,
+    TURN_SHORTLIST_X_STEP,
+    TURN_SHORTLIST_Y,
+    TURN_SHORTLIST_Y_STEP,
+)
+from board_geom import SLOTS, named_lookup, single_lookup
+from chess_type import text_width, write_text
+
+VIEW_LABELS = {
+    "panelHintsTurn": TURN_SHORTLIST_STATUS,
+    "panelHintsTurnEmpty": TURN_SHORTLIST_EMPTY_STATUS,
+}
+FILES = "abcdefgh"
+RANKS = "12345678"
+PIECES = "PNBRQK"
+CELL = 104
+TEXT_SIZE = 134
+MAX_MOVES = 2 * TURN_SHORTLIST_ROWS
+COORDINATES = tuple(file + rank for rank in RANKS for file in FILES)
+FROM = tuple(f"turnMoveFrom{i:02}" for i in range(SLOTS))
+TO = tuple(f"turnMoveTo{i:02}" for i in range(SLOTS))
+ORDINALS = tuple(f"turnMoveOrdinal{i:02}" for i in range(MAX_MOVES))
+HEADS = {(piece, capture): f"turnMoveHead{piece}{'x' if capture else ''}"
+         for capture in (False, True) for piece in PIECES}
+EXPLICIT_PAWN_CAPTURE = "turnMoveHeadExplicitPx"
+QUALIFIERS = {
+    None: "turnMoveQualNone",
+    **{file: f"turnMoveQualFile{file.upper()}" for file in FILES},
+    **{rank: f"turnMoveQualRank{rank}" for rank in RANKS},
+    **{square: f"turnMoveQualSquare{i:02}" for i, square in enumerate(COORDINATES)},
+}
+NOTES = {"+": "turnMoveNoteCheck", "#": "turnMoveNoteMate"}
+
+
+def _class(label, glyphs):
+    return f"@{label} = [{' '.join(glyphs)}];"
+
+
+def _label(raw_glyph):
+    return "turnShown" + raw_glyph.removeprefix("turnMove")
+
+
+HEAD_TEXT = {raw: "" if piece == "P" else piece for (piece, _), raw in HEADS.items()}
+HEAD_TEXT[EXPLICIT_PAWN_CAPTURE] = "P"
+QUAL_TEXT = {glyph: qualifier or "" for qualifier, glyph in QUALIFIERS.items()}
+NOTE_TEXT = {glyph: note for note, glyph in NOTES.items()}
+QUIET_LABELS = tuple(f"turnMoveLabel{i:02}" for i in range(SLOTS))
+CAPTURE_LABELS = tuple(f"turnMoveLabel{i:02}x" for i in range(SLOTS))
+VISIBLE_TEXT = {**{_label(raw): text for raw, text in (HEAD_TEXT | QUAL_TEXT | NOTE_TEXT).items()},
+                **dict(zip(QUIET_LABELS, COORDINATES)),
+                **dict(zip(CAPTURE_LABELS, ("x" + coordinate for coordinate in COORDINATES)))}
+
+
+def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsTurn")):
+    """Declare each source field and the pre-query panels that anchor numbering."""
+    result = [
+        _class("TurnMoveAnchorPanels", panels),
+        _class("TurnMoveFromCodes", FROM),
+        _class("TurnMoveToCodes", TO),
+        _class("TurnMoveOrdinals", ORDINALS),
+        _class("TurnMoveHeadCodes", HEAD_TEXT),
+        _class("TurnMoveQuietHeads", (HEADS[piece, False] for piece in PIECES)),
+        _class("TurnMoveCaptureHeads", (*(HEADS[piece, True] for piece in PIECES), EXPLICIT_PAWN_CAPTURE)),
+        _class("TurnMovePawnCaptureHeads", (HEADS["P", True], EXPLICIT_PAWN_CAPTURE)),
+        _class("TurnMoveQualCodes", QUAL_TEXT),
+        _class("TurnMoveNoteCodes", NOTE_TEXT),
+        "@TurnMoveCodes = [@TurnMoveFromCodes @TurnMoveToCodes @TurnMoveHeadCodes @TurnMoveQualCodes @TurnMoveNoteCodes];",
+        "@TurnMoveStarts = [@TurnMoveFromCodes @TurnMoveOrdinals];",
+        _class("TurnVisibleHeads", map(_label, HEAD_TEXT)),
+        _class("TurnVisibleQuals", map(_label, QUAL_TEXT)),
+        _class("TurnVisibleNotes", map(_label, NOTE_TEXT)),
+        _class("TurnVisibleQuietEnds", QUIET_LABELS),
+        _class("TurnVisibleCaptureEnds", CAPTURE_LABELS),
+        "@TurnVisibleEnds = [@TurnVisibleQuietEnds @TurnVisibleCaptureEnds];",
+        "@TurnMoveMarks = [@TurnMoveCodes @TurnMoveOrdinals @TurnVisibleHeads @TurnVisibleQuals @TurnVisibleNotes @TurnVisibleEnds];",
+        single_lookup("turnShowQuietEnd", "@TurnMoveToCodes", "@TurnVisibleQuietEnds"),
+        single_lookup("turnShowCaptureEnd", "@TurnMoveToCodes", "@TurnVisibleCaptureEnds"),
+        single_lookup("turnShowHead", "@TurnMoveHeadCodes", "@TurnVisibleHeads"),
+        single_lookup("turnShowQualifier", "@TurnMoveQualCodes", "@TurnVisibleQuals"),
+        single_lookup("turnShowNote", "@TurnMoveNoteCodes", "@TurnVisibleNotes"),
+    ]
+    for category, texts in (("Head", HEAD_TEXT), ("Qual", QUAL_TEXT)):
+        for width in sorted(set(map(len, texts.values()))):
+            result.append(_class(f"TurnVisible{category}{width}",
+                                 (_label(raw) for raw, text in texts.items() if len(text) == width)))
+    for i, ordinal in enumerate(ORDINALS):
+        result += named_lookup(f"turnMoveAssign{i:02}", [
+            f"    sub {code} by {ordinal} {code};" for code in FROM
+        ], extension=False)
+    for index, file in enumerate(FILES):
+        result.append(_class(f"TurnMoveFromFile{file.upper()}", FROM[index::8]))
+        result += named_lookup(f"turnMoveDefaultFile{file.upper()}", [
+            f"    sub {head} by {head} {QUALIFIERS[file]};"
+            for head in (HEADS["P", True], EXPLICIT_PAWN_CAPTURE)
+        ], extension=False)
+    result += named_lookup("turnMoveDefaultQualifier", [
+        f"    sub {code} by {code} {QUALIFIERS[None]};" for code in HEAD_TEXT
+    ], extension=False)
+    return result
+
+
+def numbering():
+    """Add the slot marker and preserve the source record for SAN analysis."""
+    anchors = ("@TurnMoveAnchorPanels", *(f"{ordinal} @TurnMoveFromCodes" for ordinal in ORDINALS[:-1]))
+    return named_lookup("turnMoveNumber", [
+        f"    sub {anchor} @TurnMoveFromCodes' lookup turnMoveAssign{i:02};"
+        for i, anchor in enumerate(anchors)
+    ], lookup_flag="UseMarkFilteringSet @TurnMoveStarts", extension=False)
+
+
+def program():
+    """Render the numbered records and hide every remaining piece of move data."""
+    stem = "@TurnMoveOrdinals @TurnMoveFromCodes"
+    flags = "UseMarkFilteringSet @TurnMoveMarks"
+    return [
+        *named_lookup("turnMoveFillQualifiers", [
+            *(f"    sub @TurnMoveOrdinals @TurnMoveFromFile{file.upper()} @TurnMovePawnCaptureHeads'"
+              f" lookup turnMoveDefaultFile{file.upper()} @TurnMoveToCodes;" for file in FILES),
+            f"    sub {stem} @TurnMoveHeadCodes' lookup turnMoveDefaultQualifier @TurnMoveToCodes;",
+        ], lookup_flag=flags, extension=False),
+        *named_lookup("turnMoveShowEnds", [
+            f"    sub {stem} @TurnMove{kind}Heads @TurnMoveQualCodes @TurnMoveToCodes' lookup turnShow{kind}End;"
+            for kind in ("Quiet", "Capture")
+        ], lookup_flag=flags, extension=False),
+        *named_lookup("turnMoveShowFields", [
+            f"    sub {stem} @TurnMoveHeadCodes' lookup turnShowHead @TurnMoveQualCodes @TurnVisibleEnds;",
+            f"    sub {stem} @TurnVisibleHeads @TurnMoveQualCodes' lookup turnShowQualifier @TurnVisibleEnds;",
+            f"    sub {stem} @TurnVisibleHeads @TurnVisibleQuals @TurnVisibleEnds @TurnMoveNoteCodes' lookup turnShowNote;",
+        ], lookup_flag=flags, extension=False),
+        *named_lookup("turnMoveTrim", ["    sub @TurnMoveCodes by NULL;"], extension=False),
+    ]
+
+
+def positioning():
+    """Lay out variable-length notation in fixed character cells."""
+    lines = ["feature mark {", "  lookup turnMovePlace useExtension {",
+             "    lookupflag UseMarkFilteringSet @TurnMoveMarks;"]
+    for i, ordinal in enumerate(ORDINALS):
+        row, column = divmod(i, 2)
+        x = HISTORY_FOOTER_X + column * TURN_SHORTLIST_X_STEP - HISTORY_ADVANCE
+        y = TURN_SHORTLIST_Y - row * TURN_SHORTLIST_Y_STEP
+
+        def offset(length):
+            return f"<{x + CELL * length} {y} 0 0>"
+
+        lines.append(f"    pos {ordinal} @TurnVisibleHeads' {offset(0)};")
+        for head in (0, 1):
+            head_stem = f"{ordinal} @TurnVisibleHead{head}"
+            lines.append(f"    pos {head_stem} @TurnVisibleQuals' {offset(head)};")
+            for qualifier in (0, 1, 2):
+                stem = f"{head_stem} @TurnVisibleQual{qualifier}"
+                total = head + qualifier
+                lines.append(f"    pos {stem} @TurnVisibleEnds' {offset(total)};")
+                for kind, endpoint_width in (("Quiet", 2), ("Capture", 3)):
+                    lines.append(f"    pos {stem} @TurnVisible{kind}Ends @TurnVisibleNotes' {offset(total + endpoint_width)};")
+    return [*lines, "  } turnMovePlace;", "} mark;"]
+
+
+def glyphs():
+    """Yield the input record and vector notation marks with zero advance."""
+    yield from ((glyph, None, 0) for glyph in (*FROM, *TO, *ORDINALS, *HEAD_TEXT, *QUAL_TEXT, *NOTE_TEXT))
+    for glyph, text in VISIBLE_TEXT.items():
+        path = Path()
+        for i, character in enumerate(text):
+            width = text_width(character, TEXT_SIZE, weight="semibold")
+            write_text(path, character, i * CELL + (CELL - width) / 2, 0, TEXT_SIZE, weight="semibold")
+        yield glyph, path if text else None, 0
