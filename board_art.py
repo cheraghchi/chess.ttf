@@ -33,6 +33,7 @@ TURN_SHORTLIST_X_STEP = 796
 TURN_SHORTLIST_Y = 1448
 TURN_SHORTLIST_Y_STEP = 240
 CELL = 227
+MONOCHROME_HATCH_PERIODS = 6
 BOARD_X = 163
 BOARD_Y = 155
 TOKEN_RADIUS = 89
@@ -249,12 +250,15 @@ def _monochrome_piece(symbol):
 def _chess_square_ground(dark):
     field = Outline()
     if dark:
-        for offset in range(-CELL, CELL + 1, 13):
-            first = max(0, -offset)
-            last = min(CELL, CELL - offset)
-            if last > first:
-                stroke(field, [(first, first + offset), (last, last + offset)], 3.1)
-        field = op(simplify(field), make_color_square(), PathOp.INTERSECTION)
+        band = 6
+        for step in range(MONOCHROME_HATCH_PERIODS):
+            # Evenly phase the bands across the square, then round each
+            # intercept once so both edges stay parallel in the glyf outline.
+            low = round((step + 0.5) * CELL / MONOCHROME_HATCH_PERIODS - band / 2)
+            high = low + band
+            points = [(0, low), (CELL - low, CELL), (CELL - high, CELL), (0, high)]
+            polygon(field, points)
+            polygon(field, [(y, x) for x, y in reversed(points)])
     return field
 
 
@@ -264,7 +268,8 @@ def _chess_cell_art(dark, symbol):
     if symbol == ".":
         return field
     silhouette, _ = _staunton_piece(symbol.upper())
-    halo = _expanded(silhouette, 18).transform(translateX=CELL / 2, translateY=21)
+    halo_width = 46 if symbol.islower() else 18
+    halo = _expanded(silhouette, halo_width).transform(translateX=CELL / 2, translateY=21)
     result = _subtract(field, halo) if dark else Outline()
     result.addPath(_monochrome_piece(symbol))
     return result

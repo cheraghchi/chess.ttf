@@ -1,6 +1,6 @@
 # Chess
 
-[Get Chess.ttf](Chess.ttf) · Version 1.300 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.310 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules replay and validate moves, detect check and checkmate, evaluate the position, rank suggestions, and draw the board and score. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
@@ -184,7 +184,7 @@ The current font was checked in HarfBuzz, macOS Core Text and AppKit, and browse
 
 ## Browser preview
 
-Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views and **Monochrome fallback** to preview the font’s regular outlines with the color layers disabled. **Copy text** copies the editable game line so you can share it or open it in another editor.
+Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views and **Monochrome fallback** to preview the font’s regular outlines with the color layers disabled. **Fit** aligns the monochrome hatch with screen pixels where space allows. On narrow screens the preview can scroll to keep the pieces readable. **Copy text** copies the editable game line so you can share it or open it in another editor.
 
 ### Host the tester on GitHub Pages
 
