@@ -247,7 +247,7 @@
   .shared-play { margin-block-end: .4rem; }
 
   @media (max-width: 34rem) {
-    .command-tables :is(table, tbody) { display: block; }
+    .command-tables :is(table, caption, tbody) { display: block; }
     .command-tables thead {
       position: absolute;
       inline-size: 1px;
@@ -257,7 +257,7 @@
     }
     .command-tables tbody tr {
       display: grid;
-      grid-template-columns: 31% minmax(0, 1fr);
+      grid-template-columns: 34% minmax(0, 1fr);
       padding-block: .18rem;
       border-bottom: 1px solid var(--line);
     }
