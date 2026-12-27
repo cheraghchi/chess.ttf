@@ -160,6 +160,12 @@ def definitions(panels):
             f"    sub {panel} by {panel} {_state(0)};" for panel in game_panels
         ], extension=False),
     ]
+    if "panelHintsTurn" in panels:
+        yields.append("@EvalSeedScan = [@Upright @Inverted @ChessOptionMarks scoreOpened];")
+        yields += named_lookup("evalSeedEvenShortlist", [
+            f"    sub {panel} by {panel} {_bar_name(style, 0)} {_label_name(0)};"
+            for panel, style in (("panelHintsTurn", WHITE_BOTTOM), ("flippanelHintsTurn", BLACK_BOTTOM))
+        ], extension=False)
     for style in STYLES:
         yields.extend((
             _class("EvalPanel" + style, _panels(style, panels)),
@@ -181,12 +187,21 @@ def definitions(panels):
     return yields
 
 
-def program():
-    result = named_lookup("evalStart", [
+def program(shortlist_start=None):
+    seed = [
         "    ignore sub chessUnassisted scoreOpened @EvalPanels';",
         "    ignore sub chessUnassisted reverseFlag scoreOpened @EvalPanels';",
-        "    sub @EvalPanels' lookup evalSeed;",
-    ], extension=False)
+    ]
+    seed_scope = "0"
+    if shortlist_start is not None:
+        # A shortlist on the unchanged starting position is exactly even.
+        # Supply its finished bar instead of accumulating both armies.
+        seed_scope = "UseMarkFilteringSet @EvalSeedScan"
+        for panel, prefix in (("panelHintsTurn", "tile"), ("flippanelHintsTurn", "flip")):
+            squares = " ".join(name(prefix, square, piece) for square, piece in enumerate(shortlist_start))
+            seed.append(f"    sub {panel}' lookup evalSeedEvenShortlist {squares};")
+    seed.append("    sub @EvalPanels' lookup evalSeed;")
+    result = named_lookup("evalStart", seed, lookup_flag=seed_scope, extension=False)
     # The panel creates the only accumulator. Each pass sees it and just
     # one board square, across every orientation, through a mark set.
     # Board glyphs and all text stay in their original order.

@@ -12,6 +12,7 @@ from san_lex import scoped_glyph
 
 START = "fenInput"
 START_SOLO = "fenInputSolo"
+PROMPT = "fenSetupPrompt"
 READY = "fenReady"
 READY_SOLO = "fenReadySolo"
 DATA = "fenData"
@@ -35,6 +36,7 @@ FINISH = {
     (False, True): ("fenFinishBlackEP", BLACK_QUEUE[1]),
 }
 MATERIAL = PIECES[1:] + "/12345678"
+COMMANDS = (("fen", START), ("no-eval-fen", START_SOLO))
 
 
 def _raw(char):
@@ -49,7 +51,28 @@ def _lookup(label, lines, flag="0"):
     return named_lookup(label, lines, lookup_flag=flag, extension=False)
 
 
+def _keyword(text):
+    return [group([_raw(char.lower()), _raw(char.upper())]) for char in text]
+
+
+def _prompt_glyph():
+    import pathops
+    from chess_type import text_width, write_text
+
+    outline = pathops.Path()
+    lines = (
+        ("Load a FEN position", 1260, 430, "display"),
+        ("Paste six FEN fields after the command.", 850, 272, "regular"),
+        ("Type ; to open the board.", 530, 272, "regular"),
+    )
+    for text, baseline, size, weight in lines:
+        write_text(outline, text, 100, baseline, size, weight=weight)
+    width = max(text_width(text, size, weight=weight) for text, _, size, weight in lines)
+    return PROMPT, outline, round(width + 200)
+
+
 def glyphs():
+    yield _prompt_glyph()
     controls = (START, START_SOLO, READY, READY_SOLO, DATA, END, SIZED, VALID, DROP, SLASH, *RANK_BOUNDARIES,
                 *DIGIT_KEEPERS, *SIDES.values(), *RIGHTS, NO_EP, *EP_FIELDS.values(), *BLACK_QUEUE,
                 *(marker for marker, _ in FINISH.values()))
@@ -144,11 +167,14 @@ def _starting_highlights():
     return [*_lookup("fenDecoratePrevious", decorate), *side_checks]
 
 
-def definitions():
+def definitions(extra_spaces=()):
     digits = [_raw(char) for char in "0123456789"]
     body = [scoped_glyph(char) for char in MATERIAL]
     recorded = board_class(("sanTarget",), PIECES)
     return [
+        _class("FenPromptContinuation", ("@SANCommandContinuation", ".notdef", _raw(" "),
+                                         _raw(";"), _raw("?"), *extra_spaces)),
+        single_lookup("fenShowSetupPrompt", _raw(chr(92)), PROMPT),
         _class("FenMarks", [DROP, SLASH, *RANK_BOUNDARIES, *DIGIT_KEEPERS]),
         _class("FenStarts", [START, START_SOLO]),
         _class("FenReadies", [READY, READY_SOLO]),
@@ -262,10 +288,18 @@ def program_before():
     blank_board = " ".join(name("tile", square, ".") for square in range(SLOTS))
     space = _raw(" ")
     commands = []
-    for keyword, marker in (("fen", START), ("no-eval-fen", START_SOLO)):
-        command = " ".join(group([_raw(c.lower()), _raw(c.upper())]) for c in keyword)
-        commands.append(f"    sub {_raw(chr(92))} {command} {space} by {marker};")
+    prompts = []
+    escape = _raw(chr(92))
+    for keyword, marker in COMMANDS:
+        command = _keyword(keyword)
+        commands.append(f"    sub {escape} {' '.join(command)} {space} by {marker};")
+        for ending in ((*command, space), command):
+            typed = " ".join(f"{glyph}'" for glyph in (escape, *ending))
+            erase = " ".join(f"{glyph}' lookup sanEraseCommandGlyph" for glyph in ending)
+            prompts.append(f"    ignore sub {typed} @FenPromptContinuation;")
+            prompts.append(f"    sub {escape}' lookup fenShowSetupPrompt {erase};")
     return [
+        *_lookup("fenPromptWhenEmpty", prompts),
         *_lookup("fenOpenCommand", commands),
         *_lookup("fenScopeMaterial", [
             "    sub [@FenStarts @FenScopedMaterial] @FenRawMaterial' by @FenScopedMaterial;",

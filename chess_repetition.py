@@ -142,12 +142,21 @@ def definitions():
 
 
 def initialize():
+    from chess_fen import BLACK_QUEUE
+
     tail = ' '.join(f'@Sq{i:02}' for i in range(1, SLOTS))
+    opening_queue = group(['@SANQueues', *BLACK_QUEUE])
+    # Three occurrences require two return paths of at least four plies.
+    # This cheap lower bound counts parsed glyphs, not moves. It can seed
+    # extra short games, but never excludes an eligible accepted or
+    # announced eighth move, which is necessarily at least one glyph.
+    parsed = '[@SANAnyKind @SANQualifiers @SANMoveCoordinates @SANAnnotations @CastleNotation sanDrawClaim sanProposedDrawClaim]'
+    potential_moves = ' '.join([parsed] * 8)
     count = _lookup('repetitionInitializeCount', [
         f"    ignore sub @PuzzleControls panel {FIRST_NORMAL}';",
         f"    ignore sub @PuzzleControls reverseFlag panel {FIRST_NORMAL}';",
-        f"    sub {FIRST_NORMAL}' {exact_ep.applications()} lookup repetitionStartFENEpoch {tail} {group(exact_ep.INITIAL)};",
-        f"    sub {FIRST_NORMAL}' lookup repInsertCount0;",
+        f"    sub {FIRST_NORMAL}' {exact_ep.applications()} lookup repetitionStartFENEpoch {tail} {group(exact_ep.INITIAL)} {potential_moves};",
+        f"    sub {FIRST_NORMAL}' lookup repInsertCount0 {tail} {opening_queue} {potential_moves};",
         f"    sub {POTENTIAL}' lookup repetitionClearGate;",
     ], 'UseMarkFilteringSet [@RepeatGate @PuzzleControls]')
     # Match each square independently so adding its piece head has no effect

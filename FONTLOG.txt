@@ -18,6 +18,11 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.341 · Show setup instructions when the FEN keyword is entered. Put the
+        FEN, puzzle, and comparison examples beside the game text box.
+        Skip repetition work when a record is too short for a third
+        occurrence. Share the opening evaluation across both shortlists.
+
 1.340 · Add FEN positions, a playable three-puzzle book, and side-by-side
         comparison of independent continuations. Include castling in both
         move queries and compute check and mate in played notation. Add

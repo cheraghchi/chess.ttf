@@ -25,7 +25,7 @@ def _dispatch(label, operation):
 
 def definitions():
     lines = [
-        f"@DrawAnnouncedScope = [@Board @CastleRights {READY}];",
+        f"@DrawAnnouncedScope = [@Board @CastleRights @RepeatMeta {READY}];",
         f"@DrawAnnouncedOutcome = [@Sq00 {READY}];",
         f"@DrawAnnouncedQueues = {group(_eligible_queue())};",
         f"@DrawAnnouncedUndo = [@Board @RepeatHeads {ORIGIN} {LANDING}];",
@@ -102,7 +102,7 @@ def _trial():
     tail = " ".join(f"@Sq{i:02}" for i in range(1, SLOTS))
     return _lookup("drawAnnounceThreeStart", [
         *_would_lose_rights(),
-        f"    sub @Sq00' {apply} {tail} @CastleRights @SANCommit {READY} @DrawProposedQuiet;",
+        f"    sub @RepeatMeta @Sq00' {apply} {tail} @CastleRights @SANCommit {READY} @DrawProposedQuiet;",
         f"    sub @Sq00' lookup drawRejectAnnouncedQueue {tail} @CastleRights @DrawAnnouncedQueues {READY};",
     ], TAPE)
 

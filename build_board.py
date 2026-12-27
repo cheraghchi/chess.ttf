@@ -257,7 +257,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
             san_definitions += chess_draw_clock.definitions()
             san_definitions += chess_repetition.definitions()
             san_definitions += chess_draw_claim.definitions()
-            san_definitions += chess_fen.definitions()
+            san_definitions += chess_fen.definitions(extra_spaces)
             san_definitions += chess_puzzle.definitions()
             san_definitions += chess_compare.definitions()
         san_setup = san_game.setup([state_name("cell", piece) for piece in START], history=history,
@@ -305,7 +305,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         view_program = chess_views.program(panel_labels)
         view_program += chess_history.split_program(["split" + status for status in panel_labels])
         eval_definitions = chess_eval.definitions(panel_labels)
-        eval_program = chess_eval.program()
+        eval_program = chess_eval.program(START if hints else None)
         eval_flip = chess_eval.flip_program()
         option_cleanup = named_lookup("clearChessOptions", [
             "    sub @ChessOptionMarks by NULL;",
@@ -397,7 +397,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.340" if history else "1.000"
+    version = "1.341" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -535,7 +535,8 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
                         "OpenType Stylistic Set 1 reverses the selected single-board orientation. "
                         "The board highlights the origin and destination of the last played move. "
                         "Chess accepts standard algebraic notation for castling, en passant, and pawn promotion. "
-                        "The font reports stalemate, supported dead positions, move-count draws, and verified four-ply repetitions. "
+                        "The font reports stalemate, supported dead positions, move-count draws, and exact repetitions up to eight half-moves apart. "
+                        "Type backslash fen for position setup, backslash puzzle for a tactic, or backslash compare for two independent move lines. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
                         "Add the no-eval- prefix to any game keyword to play with the evaluation and move hints hidden. "
