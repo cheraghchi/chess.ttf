@@ -11,6 +11,7 @@ import san_safety
 KINDS = "PNBRQK"
 BOARD_MOVERS = PIECES[1:]
 DUAL_MODES = ("both", "split", "center")
+UNASSISTED = "chessUnassisted"
 SAN_QUEUES = ("sanQueueW", "sanQueueB", "sanQueueWEP", "sanQueueBEP")
 QUEUE_ROLES = {
     "W": ("sanQueueW", "sanQueueWEP", "sanTrialW", "sanCommitW", "sanCommitWEP", "sanIllegalW", "sanAmbigW"),
@@ -31,7 +32,8 @@ def glyph_names(history=False):
     dual = [name for mode in DUAL_MODES for name in (
         f"sanStart{mode.title()}", f"sanPaste{mode.title()}", f"{mode}Flag",
     )] if history else []
-    return ["sanStart", "sanStartBlack", "sanPasteBlack", *dual,
+    solo = [UNASSISTED, *(_solo_start(target) for _, target in _command_targets(history))] if history else []
+    return ["sanStart", "sanStartBlack", "sanPasteBlack", *dual, *solo,
             *(chess_castle.glyph_names() if history else []),
             *[v for roles in QUEUE_ROLES.values() for v in roles], *intermediates,
             *san_lex.glyph_names()]
@@ -166,17 +168,27 @@ def _command_targets(history):
     return (*defaults, ("flipchess", "sanStartBlack"), ("flippgn", "sanPasteBlack"), *dual)
 
 
+def _solo_start(target):
+    return f"{target}Solo"
+
+
+def _history_commands():
+    modes = _command_targets(history=True)
+    return modes + tuple((f"solo{command}", _solo_start(target)) for command, target in modes)
+
+
 def _literal(char):
     return f"uni{ord(char):04X}"
 
 
 def command_definitions(continuations):
     """Keep command edits callable only within a completed escape match."""
-    commands = _command_targets(history=True)
+    commands = _history_commands()
     letters = "".join(command for command, _ in commands)
     erased = group([_literal(char) for char in letters + letters.upper()])
     return [
         _declare("SANCommandContinuation", continuations),
+        f"@ChessOptionMarks = [{UNASSISTED}];",
         single_lookup("sanEraseCommandGlyph", erased, "sanLexDrop"),
         *(single_lookup("sanOpen" + command.title(), "uni005C", target) for command, target in commands),
     ]
@@ -201,7 +213,7 @@ def setup(start, history=False, extra_spaces=()):
             ]
     if history:
         entries = []
-        for command, _ in commands:
+        for command, _ in _history_commands():
             lookup = "sanOpen" + command.title()
             ending = pattern(command)
             stem = " ".join(f"{glyph}'" for glyph in [escape, *ending])
@@ -210,6 +222,11 @@ def setup(start, history=False, extra_spaces=()):
             entries.append(f"    sub {escape}' lookup {lookup} {tail};")
         rules = named_lookup("sanEscape", entries, extension=False)
         rules += named_lookup("sanTrimCommand", ["    sub sanLexDrop by NULL;"], extension=False)
+        # Add the option after erasing the command letters. Keep it before
+        # the original opener to preserve orientation and lexer adjacency.
+        rules += named_lookup("sanUnassisted", [
+            f"    sub {_solo_start(target)} by {UNASSISTED} {target};" for _, target in commands
+        ], extension=False)
     else:
         rules = named_lookup("sanEscape", [
             f"    sub {' '.join([escape, *pattern(command)])} by {target};" for command, target in commands

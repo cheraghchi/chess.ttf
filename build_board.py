@@ -251,13 +251,13 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         hints_positions = chess_legal.display.positioning() + chess_turn.display.positioning()
     flip_panels = ["flip" + key for key in panel_labels]
     gdef = [
-        "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks @LastMoveMarks" if history else "")
+        "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks @LastMoveMarks @ChessOptionMarks" if history else "")
         + (" @HintMarks @TurnMarks @EpQueryMarks" if hints else "") + "];",
         "table GDEF { GlyphClassDef , , @CellMarks, ; } GDEF;",
     ]
     cursor, positions = [], []
     view_definitions, view_program = [], []
-    eval_definitions, eval_program, eval_flip = [], [], []
+    eval_definitions, eval_program, eval_flip, option_cleanup = [], [], [], []
     last_move_definitions, last_move_program, last_move_flip = [], [], []
     if history:
         import chess_eval
@@ -270,8 +270,11 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         view_program = chess_views.program(panel_labels)
         view_program += chess_history.split_program(["split" + status for status in panel_labels])
         eval_definitions = chess_eval.definitions(panel_labels)
-        eval_program = chess_eval.program(panel_labels)
+        eval_program = chess_eval.program()
         eval_flip = chess_eval.flip_program()
+        option_cleanup = named_lookup("clearChessOptions", [
+            "    sub @ChessOptionMarks by NULL;",
+        ], extension=False)
         last_move_definitions = chess_last_move.view_definitions(panel_labels)
         last_move_program = chess_last_move.view_program(panel_labels)
         last_move_flip = chess_last_move.flip_program()
@@ -306,6 +309,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         *view_program,
         *last_move_program,
         *eval_program,
+        *option_cleanup,
         "} rlig;",
         "feature ss01 {",
         f'  featureNames {{ name "{style_name}"; }};',
@@ -354,7 +358,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.270" if history else "1.000"
+    version = "1.280" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -472,6 +476,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
                         "Chess accepts standard algebraic notation for en passant and castling. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
+                        "Add the solo prefix to any game keyword to play with the evaluation and move hints hidden. "
                         "Type a listed move after the question mark and add a separator to play it. "
                         "A question mark plus square lists legal destinations for a single piece. "
                         f"The score records up to {san_turns} half-moves."

@@ -1,8 +1,8 @@
 # Chess
 
-[Get Chess.ttf](Chess.ttf) · Version 1.270 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.280 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
-**`Chess.ttf` replays and validates moves, evaluates the position, ranks suggestions, and draws the board and score inside one TrueType font.** Its OpenType rules detect check and checkmate and calculate legal move queries. A compatible editor applies the rules through normal text shaping. Players choose their moves.
+**`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules replay and validate moves, detect check and checkmate, evaluate the position, rank suggestions, and draw the board and score. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
 Chess was created by Mahdi Cheraghchi using generative AI tools.
 
@@ -35,6 +35,20 @@ The keyword needs no terminator. In the example, the first semicolon separates i
 | Both boards with the shared two-column score in the middle | `\centerchess` | `\centerpgn` |
 
 No complete keyword is the beginning of another. Each two-board view shows the same position twice, with White at the bottom on the left and Black at the bottom on the right. In v1.243, use `\flipchess` and `\flippgn` in place of the older Black-specific command names.
+
+### Play without assistance
+
+Start with a `solo` keyword to hide the engine’s evaluation bar and both move queries for the entire game. The font still validates moves, shows check and checkmate, and keeps the score and last-move highlights.
+
+| View | Type moves | Paste a game |
+| --- | --- | --- |
+| White at the bottom by default | `\solochess` | `\solopgn` |
+| Reverse the single-board view | `\soloflipchess` | `\soloflippgn` |
+| Both boards with a shared score on the right | `\solobothchess` | `\solobothpgn` |
+| Both boards with each bottom player's moves beside their board | `\solosplitchess` | `\solosplitpgn` |
+| Both boards with the shared two-column score in the middle | `\solocenterchess` | `\solocenterpgn` |
+
+Try `\solochess;e4;d5;exd5;`. For two players sharing a document, start with `\solobothchess` to give each player their own orientation with the same unassisted rules.
 
 ### Enter and edit moves
 
@@ -174,7 +188,7 @@ The current font was checked in HarfBuzz, macOS Core Text and AppKit, and browse
 
 ## Browser preview
 
-Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions, and **More examples** includes an en passant capture to play. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views. **Copy text** copies the editable game line so you can share it or open it in another editor.
+Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views. **Copy text** copies the editable game line so you can share it or open it in another editor.
 
 ### Host the tester on GitHub Pages
 
@@ -195,7 +209,7 @@ Put the contents of the release folder in your repository, with `index.html` and
 
 ## How it works
 
-OpenType substitutions turn the keyword and successive move tokens into a glyph sequence that represents the position. Further substitutions score the occupied squares and order the generated suggestions. Positioning places the score and query labels. COLR/CPAL layers color the scalable board and pieces, and regular TrueType outlines provide a monochrome version. A program that can load fonts still needs to shape the whole game run for the chess behavior to work.
+OpenType substitutions turn the keyword and successive move tokens into a glyph sequence that represents the position. The engine scores the occupied squares, tests candidate moves for immediate checkmate, and ranks the other suggestions using recapture risk and development. Positioning places the score and query labels. COLR/CPAL layers color the scalable board and pieces, and regular TrueType outlines provide a monochrome version. A program that can load fonts still needs to shape the whole game run for the chess behavior to work.
 
 The file [Chess.ttf](Chess.ttf) is the only Chess component needed in a compatible editor.
 

@@ -4,8 +4,8 @@ FONTLOG for Chess
 Font information
 ----------------
 Mahdi Cheraghchi created Chess. The font draws a chessboard and score from editable
-move text. Its OpenType rules replay moves, validate the position, and display
-legal move choices in compatible text editors.
+move text. Its OpenType chess engine replays moves, validates and evaluates the
+position, and ranks legal move suggestions in compatible text editors.
 
 Provenance and changes
 ----------------------
@@ -18,6 +18,9 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.280 · Add solo versions of all typed and pasted game keywords. Each starts
+        a game with the evaluation bar and move queries disabled.
+
 1.270 · Play and validate en passant, including eligibility and king safety.
         Include legal en passant captures in move queries and mate detection.
 

@@ -129,10 +129,15 @@ def definitions(panels):
     balances = [_state(points) for points in BALANCES]
     results = [_state(result) for result in RESULTS]
     drawings = {style: [_drawing(style, result) for result in RESULTS] for style in STYLES}
+    game_panels = [panel for style in STYLES for panel in _panels(style, panels)]
     yields = [
         _class("EvalBalances", balances),
         _class("EvalResults", results),
         _class("EvalMarks", [*results, *(glyph for row in drawings.values() for glyph in row)]),
+        _class("EvalPanels", game_panels),
+        *named_lookup("evalSeed", [
+            f"    sub {panel} by {panel} {_state(0)};" for panel in game_panels
+        ], extension=False),
     ]
     for style in STYLES:
         yields.extend((
@@ -151,10 +156,12 @@ def definitions(panels):
     return yields
 
 
-def program(panels):
-    seed = [f"    sub {panel} by {panel} {_state(0)};"
-            for style in STYLES for panel in _panels(style, panels)]
-    result = named_lookup("evalStart", seed, extension=False)
+def program():
+    result = named_lookup("evalStart", [
+        "    ignore sub chessUnassisted scoreOpened @EvalPanels';",
+        "    ignore sub chessUnassisted reverseFlag scoreOpened @EvalPanels';",
+        "    sub @EvalPanels' lookup evalSeed;",
+    ], extension=False)
     # The panel creates the only accumulator. Each pass sees it and just
     # one board square, across every orientation, through a mark set.
     # Board glyphs and all text stay in their original order.

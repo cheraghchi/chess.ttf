@@ -7,6 +7,7 @@ from chess_type import text_width, write_text
 import chess_ep_query as en_passant
 import chess_legal_display as display
 import chess_legal_geom as geometry
+from san_game import DUAL_MODES, UNASSISTED
 from san_lex import scoped_glyph
 
 MOVERS = "PNBRQpnbrq"
@@ -86,10 +87,20 @@ def definitions():
     return result
 
 
+def query_lookup(label, rules):
+    """Read interactive queries only for commands that allow assistance."""
+    view_flags = group(["reverseFlag", *(f"{mode}Flag" for mode in DUAL_MODES)])
+    after_view = f"@TurnMoveAnchorPanels @Queue {scoped_glyph('?')}'"
+    # Keep the command marker in the context. The opening score mark, board
+    # and move history are all filtered out, even at the move limit.
+    guards = [f"    ignore sub {UNASSISTED} {prefix}{after_view};"
+              for prefix in ("", view_flags + " ")]
+    return named_lookup(label, [*guards, *rules],
+                        lookup_flag="UseMarkFilteringSet @ChessOptionMarks", extension=False)
+
+
 def parse():
-    return named_lookup("hintRead", [
-        f"    sub @Queue {scoped_glyph('?')}' lookup hintAddress;",
-    ], extension=False)
+    return query_lookup("hintRead", [f"    sub @Queue {scoped_glyph('?')}' lookup hintAddress;"])
 
 
 def flag_king():

@@ -4,6 +4,7 @@ from pathops import Path
 
 from board_defense import PIN_STATES
 from board_geom import SLOTS, at, group, name, named_lookup, neighbors, single_lookup
+from chess_legal import query_lookup
 from chess_type import text_width, write_text
 import chess_ep_query as en_passant
 import chess_mate_probe as mate
@@ -102,11 +103,11 @@ def definitions(panels):
 def parse():
     question = scoped_glyph("?")
     gap = scoped_glyph(" ")
-    return named_lookup("turnReadQuery", [
+    return query_lookup("turnReadQuery", [
         f"    sub @Queue {question}' {gap} by {QUERY};",
         f"    ignore sub {question}' @SanLexScoped;",
         f"    sub @Queue {question}' by {QUERY};",
-    ], extension=False)
+    ])
 
 
 def count_checks():
