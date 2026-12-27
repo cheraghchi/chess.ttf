@@ -6,7 +6,7 @@
 <meta name="description" content="Try the Chess font in your browser. Type moves and watch the font draw the board, score, evaluation bar, and ranked move suggestions.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data: blob:; base-uri 'none'">
 <link rel="icon" href="data:,">
-<title>Chess tester</title>
+<title>Chess.ttf tester</title>
 <style>
   :root {
     color-scheme: dark;
@@ -167,6 +167,7 @@
     white-space: pre-wrap;
   }
   #board[data-flipped] { font-feature-settings: "rlig" 1, "ss01" 1; }
+  #board[data-monochrome] { font-family: "Chess Tester Monochrome", "Chess Tester", monospace; }
 
   #game-text {
     display: block;
@@ -285,7 +286,7 @@
 </header>
 <main>
   <header class="intro">
-    <h1>Chess tester</h1>
+    <h1>Chess.ttf tester</h1>
     <p class="hint">Type <code>\chess</code> in the game text box to draw the starting position.</p>
   </header>
 
@@ -348,6 +349,7 @@
           </select>
         </label>
         <label><input type="checkbox" id="flip"> Flip single board</label>
+        <label><input type="checkbox" id="monochrome" disabled> Monochrome fallback</label>
         <label for="size">Size
           <select id="size">
             <option value="fit">Fit</option>
@@ -47730,6 +47732,7 @@ gXsMuIT9cfe63XfB3hK4y9z8vwEJ/3yC6HNRAQ==
   const empty = document.getElementById("empty-preview");
   const exampleNote = document.getElementById("example-note");
   const flip = document.getElementById("flip");
+  const monochrome = document.getElementById("monochrome");
   const layout = document.getElementById("layout");
   const size = document.getElementById("size");
   const theme = document.getElementById("theme");
@@ -47747,6 +47750,8 @@ gXsMuIT9cfe63XfB3hK4y9z8vwEJ/3yC6HNRAQ==
     chessCommands.set("solo" + mode + "chess", noEval);
   }
   let fontReady = false;
+  let fontBytes;
+  let monochromeReady = false;
 
   function commandName({ mode, noEval }) {
     return (noEval ? "no-eval-" : "") + (mode ? mode + "-" : "") + "chess";
@@ -47771,6 +47776,7 @@ gXsMuIT9cfe63XfB3hK4y9z8vwEJ/3yC6HNRAQ==
     board.toggleAttribute("data-plain", !command);
     board.toggleAttribute("data-wide", wide);
     board.toggleAttribute("data-flipped", flip.checked);
+    board.toggleAttribute("data-monochrome", monochromeReady && monochrome.checked);
     layout.disabled = !command;
     layout.value = mode;
     flip.disabled = !command || wide;
@@ -47812,6 +47818,30 @@ gXsMuIT9cfe63XfB3hK4y9z8vwEJ/3yC6HNRAQ==
   });
 
   flip.addEventListener("change", render);
+  monochrome.addEventListener("change", async () => {
+    if (!monochrome.checked || monochromeReady) {
+      render();
+      return;
+    }
+    monochrome.disabled = true;
+    delete fontStatus.dataset.error;
+    fontStatus.textContent = "Loading the monochrome preview…";
+    try {
+      const face = new FontFace("Chess Tester Monochrome", monochromeFontBytes(fontBytes));
+      await face.load();
+      document.fonts.add(face);
+      fontBytes = null;
+      monochromeReady = true;
+      fontStatus.textContent = "";
+    } catch {
+      monochrome.checked = false;
+      fontStatus.dataset.error = "";
+      fontStatus.textContent = "The monochrome preview could not load.";
+    } finally {
+      monochrome.disabled = false;
+      render();
+    }
+  });
   size.addEventListener("change", render);
   layout.addEventListener("change", () => {
     const command = readCommand(input.value.replace(/\r?\n/g, " "));
@@ -47847,6 +47877,59 @@ gXsMuIT9cfe63XfB3hK4y9z8vwEJ/3yC6HNRAQ==
     }
   });
 
+  function monochromeFontBytes(source) {
+    const input = new DataView(source);
+    const bytes = new Uint8Array(source);
+    const directoryStart = 12;
+    const recordSize = 16;
+    const tables = [];
+    for (let i = 0; i < input.getUint16(4); i++) {
+      const record = directoryStart + i * recordSize;
+      const tag = String.fromCharCode(...bytes.subarray(record, record + 4));
+      if (tag === "COLR" || tag === "CPAL") continue;
+      tables.push({
+        tag,
+        record,
+        offset: input.getUint32(record + 8),
+        length: input.getUint32(record + 12),
+      });
+    }
+    tables.sort((first, second) => input.getUint32(first.record) - input.getUint32(second.record));
+
+    // Sort the directory by tag and align each payload to a four-byte boundary.
+    let size = directoryStart + tables.length * recordSize;
+    for (const table of tables) {
+      table.outputOffset = size;
+      size += Math.ceil(table.length / 4) * 4;
+    }
+    const result = new ArrayBuffer(size);
+    const output = new DataView(result);
+    const outputBytes = new Uint8Array(result);
+    const entrySelector = Math.floor(Math.log2(tables.length));
+    const searchRange = recordSize * 2 ** entrySelector;
+    output.setUint32(0, input.getUint32(0));
+    output.setUint16(4, tables.length);
+    output.setUint16(6, searchRange);
+    output.setUint16(8, entrySelector);
+    output.setUint16(10, tables.length * recordSize - searchRange);
+
+    for (const [i, table] of tables.entries()) {
+      const record = directoryStart + i * recordSize;
+      outputBytes.set(bytes.subarray(table.record, table.record + 8), record);
+      output.setUint32(record + 8, table.outputOffset);
+      output.setUint32(record + 12, table.length);
+      outputBytes.set(bytes.subarray(table.offset, table.offset + table.length), table.outputOffset);
+    }
+
+    // This field is treated as zero for the head table's directory checksum.
+    const adjustmentOffset = tables.find(table => table.tag === "head").outputOffset + 8;
+    output.setUint32(adjustmentOffset, 0);
+    let checksum = 0;
+    for (let i = 0; i < size; i += 4) checksum = (checksum + output.getUint32(i)) >>> 0;
+    output.setUint32(adjustmentOffset, (0xB1B0AFBA - checksum) >>> 0);
+    return result;
+  }
+
   async function loadFont() {
     try {
       const payload = document.getElementById("font-data");
@@ -47856,7 +47939,9 @@ gXsMuIT9cfe63XfB3hK4y9z8vwEJ/3yC6HNRAQ==
       const face = new FontFace("Chess Tester", bytes);
       await face.load();
       document.fonts.add(face);
+      fontBytes = bytes;
       fontReady = true;
+      monochrome.disabled = false;
       fontStatus.textContent = "";
       render();
     } catch {

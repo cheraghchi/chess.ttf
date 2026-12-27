@@ -184,7 +184,7 @@ The current font was checked in HarfBuzz, macOS Core Text and AppKit, and browse
 
 ## Browser preview
 
-Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views. **Copy text** copies the editable game line so you can share it or open it in another editor.
+Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views and **Monochrome fallback** to preview the font’s regular outlines with the color layers disabled. **Copy text** copies the editable game line so you can share it or open it in another editor.
 
 ### Host the tester on GitHub Pages
 
