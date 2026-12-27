@@ -18,6 +18,13 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.340 · Add FEN positions, a playable three-puzzle book, and side-by-side
+        comparison of independent continuations. Include castling in both
+        move queries and compute check and mate in played notation. Add
+        explicit draw claims with optional announced moves, locked pawn
+        fences, and exact repetition within an eight-half-move window.
+        Share the vector evaluation display across all board layouts.
+
 1.331 · Update castling rights on a promotion capture before tracking
         the resulting position for repetition.
 

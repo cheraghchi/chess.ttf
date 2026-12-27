@@ -4,6 +4,7 @@ from pathops import Path
 
 from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup, single_lookup
 from chess_type import text_width, write_text
+import chess_castle_query as castling
 import chess_ep_query as en_passant
 import chess_legal_display as display
 import chess_legal_geom as geometry
@@ -159,6 +160,7 @@ def before_restore():
             for choice in en_passant.CHOICES
             for between in ("", "@EpQueryChoices ")
         ], lookup_flag="UseMarkFilteringSet @EpQueryChoices", extension=False),
+        *castling.square_choices(),
     ]
 
 

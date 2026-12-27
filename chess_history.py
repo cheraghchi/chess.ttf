@@ -31,6 +31,8 @@ PROMOTIONS = tuple(promotion_coordinate(square, piece)
                    for piece in PROMOTION_PIECES)
 NOTES = ("sanNotePlus", "sanNoteMate")
 CASTLE_ENDS = ("score.coordCastleK", "score.coordCastleQ")
+CASTLE_NOTES = {(castle, note): f"scoreJoin{castle.removeprefix('san')}{note.removeprefix('sanNote')}"
+                for castle in CASTLE_TOKENS for note in NOTES}
 MATE_RESULTS = {"White": "1–0  White wins", "Black": "0–1  Black wins"}
 RESULTS = {**MATE_RESULTS, "Draw": "½–½  Draw"}
 CELL = 74
@@ -152,6 +154,8 @@ def glyphs(count):
             yield name, _draw_mono(("x" if capture else "") + fallback_text(input_glyph)), 0
     for name, token in zip(CASTLE_ENDS, CASTLE_TOKENS):
         yield name, _draw_mono(fallback_text(token).rstrip()), 0
+    for glyph in CASTLE_NOTES.values():
+        yield glyph, None, 0
     for item, symbol in zip(NOTES, ("+", "#")):
         yield _log(item), _draw_mono(symbol), 0
     for outcome, result in RESULTS.items():
@@ -212,12 +216,16 @@ def definitions(count):
     ], extension=False)
     castles = {token: f"{_log('sanKind.P')} {_log('sanAny')} {end}"
                for token, end in zip(CASTLE_TOKENS, CASTLE_ENDS)}
-    result += named_lookup("scoreCastleRecord", [
-        f"    sub {token} by {record};" for token, record in castles.items()
+    result += named_lookup("scoreJoinCastleNote", [
+        f"    sub {castle} {note} by {glyph};" for (castle, note), glyph in CASTLE_NOTES.items()
     ], extension=False)
     for side in ("W", "B"):
         result += named_lookup(f"scoreCastleNext{side}", [
             f"    sub {token} by {record} sanQueue{_other(side)};" for token, record in castles.items()
+        ], extension=False)
+        result += named_lookup(f"scoreCastleWithNote{side}", [
+            f"    sub {glyph} by {castles[castle]} {_log(note)} sanQueue{_other(side)};"
+            for (castle, note), glyph in CASTLE_NOTES.items()
         ], extension=False)
     for capture, kind, klass in ((False, "Quiet", "ScoreQuietEnd"), (True, "Take", "ScoreTakeEnd")):
         result.append(single_lookup("scoreDest" + kind, "@SANScoreCoordinates", f"[@{klass} @ScorePromotion{kind}]"))
@@ -280,7 +288,7 @@ def finish_move(ply):
             lines.append(f"    sub {fields} @SANScoreCoordinates' lookup scoreDest{kind} @SANAnnotations' lookup scoreAnnotatedNext{suffix};")
             lines.append(f"    sub {fields} @SANScoreCoordinates' lookup scoreNext{kind}{suffix};")
         if suffix in ("W", "B"):
-            lines.append(f"    sub {row} @CastleNotation' lookup scoreCastleRecord @SANAnnotations' lookup scoreAnnotatedNext{suffix};")
+            lines.append(f"    sub {row} @CastleNotation' lookup scoreJoinCastleNote lookup scoreCastleWithNote{suffix} @SANAnnotations;")
             lines.append(f"    sub {row} @CastleNotation' lookup scoreCastleNext{suffix};")
     return rules + named_lookup(f"scoreWrite{ply:02}", lines, extension=False)
 

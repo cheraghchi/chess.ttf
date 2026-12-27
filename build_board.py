@@ -218,14 +218,25 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
     inverted = [indexed_name("flip", i, piece) for i in range(SLOTS) for piece in PIECES]
     panel_labels = dict(PANEL_LABELS)
     drawn_panels, draw_state, draw_claims = [], [], []
+    special_setup, puzzle_result = [], []
     if history:
+        import chess_compare
+        import chess_draw_claim
         import chess_draw_clock
+        import chess_fen
+        import chess_puzzle
         import chess_repetition
+        panel_labels.update(chess_draw_claim.PANELS)
         panel_labels.update(chess_draw_clock.PANELS)
+        panel_labels.update(chess_puzzle.PANELS)
         panel_labels.update(chess_repetition.PANELS)
-        drawn_panels.extend(("panelDraw75", "panelDrawFivefold"))
-        draw_state = chess_repetition.report() + chess_draw_clock.automatic_result()
+        drawn_panels.extend(("panelDraw75", "panelDrawFivefold", *chess_draw_claim.PANELS))
+        draw_state = (chess_repetition.report() + chess_draw_clock.automatic_result()
+                      + chess_draw_claim.result())
         draw_claims = chess_draw_clock.claim_and_cleanup()
+        special_setup = (chess_fen.program_before() + chess_puzzle.program_before()
+                         + chess_compare.program_before())
+        puzzle_result = chess_puzzle.result()
     if hints:
         import chess_draw
         panel_labels.update(chess_draw.PANELS)
@@ -245,13 +256,20 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
             san_definitions += san_game.command_definitions(continuations)
             san_definitions += chess_draw_clock.definitions()
             san_definitions += chess_repetition.definitions()
+            san_definitions += chess_draw_claim.definitions()
+            san_definitions += chess_fen.definitions()
+            san_definitions += chess_puzzle.definitions()
+            san_definitions += chess_compare.definitions()
         san_setup = san_game.setup([state_name("cell", piece) for piece in START], history=history,
                                    extra_spaces=extra_spaces)
-        san_program = san_game.program(san_turns, filter_pinned, history=history, draw_material=hints)
+        san_program = san_game.program(san_turns, filter_pinned, history=history, draw_material=hints,
+                                       keep_castle_rights=hints)
     paint_queue = "[@Queue @SANQueues]" if san_turns else "@Queue"
     hints_defs, hints_parse, hints_checks, hints_show, hints_positions = [], [], [], [], []
     ep_query_program = []
     if hints:
+        import chess_castle
+        import chess_castle_query
         import chess_ep_query
         import chess_legal
         import chess_turn
@@ -260,7 +278,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         hints_defs = chess_ep_query.definitions() + chess_legal.definitions() + chess_turn.definitions(panel_labels)
         hints_defs += chess_draw.definitions()
         hints_parse = chess_legal.parse() + chess_turn.parse()
-        ep_query_program = chess_ep_query.program()
+        ep_query_program = chess_ep_query.program() + chess_castle_query.program() + chess_castle.clear()
         hints_checks = chess_turn.checks.program()
         query_panels = [panel for panel in panel_labels if panel not in drawn_panels]
         panels = [*query_panels, *["flip" + key for key in query_panels]]
@@ -268,7 +286,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         hints_positions = chess_legal.display.positioning() + chess_turn.display.positioning()
     flip_panels = ["flip" + key for key in panel_labels]
     gdef = [
-        "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks @LastMoveMarks @ChessOptionMarks @DrawClockMarks @RepetitionMarks" if history else "")
+        "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks @LastMoveMarks @ChessOptionMarks @DrawClockMarks @RepetitionMarks @DrawClaimMarks @FenMarks @PuzzleControls" if history else "")
         + (" @HintMarks @TurnMarks @EpQueryMarks @DrawMarks" if hints else "") + "];",
         "table GDEF { GlyphClassDef , , @CellMarks, ; } GDEF;",
     ]
@@ -282,7 +300,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         import chess_last_move
         import chess_views
         cursor = chess_history.final_cursor(san_turns, [*panel_labels, *flip_panels], drawn_panels)
-        positions = chess_history.positioning(san_turns)
+        positions = chess_history.positioning(san_turns) + chess_eval.positioning()
         view_definitions = chess_views.definitions(panel_labels, san_turns)
         view_program = chess_views.program(panel_labels)
         view_program += chess_history.split_program(["split" + status for status in panel_labels])
@@ -308,6 +326,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
     program = [
         "feature rlig {",
         *(legacy_program(turn_count) if not history else []),
+        *special_setup,
         *san_setup,
         *named_lookup("paintBoard", [f"    sub panel {overlay} {paint_queue};"], extension=False),
         *san_program,
@@ -325,6 +344,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         *hints_show,
         *draw_claims,
         *cursor,
+        *puzzle_result,
         *view_program,
         *last_move_program,
         *eval_program,
@@ -377,7 +397,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.331" if history else "1.000"
+    version = "1.340" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -400,15 +420,27 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
             else:
                 add_glyph(name, None, 0)
     if history:
+        import chess_compare
+        import chess_draw_claim
         import chess_draw_clock
         import chess_eval
+        import chess_fen
         import chess_history
         import chess_last_move
+        import chess_puzzle
         import chess_repetition
+        panel_labels.update(chess_draw_claim.PANELS)
         panel_labels.update(chess_draw_clock.PANELS)
+        panel_labels.update(chess_puzzle.PANELS)
         panel_labels.update(chess_repetition.PANELS)
-        for name in chess_draw_clock.glyph_names():
+        for name in chess_compare.glyph_names():
             add_glyph(name, None, 0)
+        add_glyph(chess_compare.DIVIDER, None, plain_metrics[chess_compare.PIPE][0])
+        for name in (*chess_draw_clock.glyph_names(), *chess_puzzle.glyph_names()):
+            add_glyph(name, None, 0)
+        for module in (chess_draw_claim, chess_fen):
+            for name, outline, advance in module.glyphs():
+                add_glyph(name, outline, advance)
         for name, outline, advance in chess_repetition.glyphs():
             add_glyph(name, outline, advance)
         for name, outline, advance in chess_history.glyphs(san_turns):

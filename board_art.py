@@ -389,12 +389,16 @@ def _chess_sidebar(status, black_down, history, both, show_score, write_text, te
             tips = ("Delete the ? query", "to return to play")
         elif status == "CHECKMATE":
             tips = ("Game complete", "Edit moves to review")
-        elif status in {"STALEMATE", "DEAD POSITION", "75-MOVE DRAW", "FIVEFOLD DRAW"}:
+        elif status in {"STALEMATE", "DEAD POSITION", "75-MOVE DRAW", "FIVEFOLD DRAW", "50-MOVE DRAW", "THREEFOLD DRAW"}:
             tips = ("Game drawn", "Edit moves to review")
         elif status.endswith("MOVE CLAIM") or status.endswith("THREEFOLD CLAIM"):
             tips = ("You can claim a draw", "Or play the next move")
         elif status in {"MOVE LIMIT", "CHECK / MOVE LIMIT"}:
             tips = ("Score complete", "Edit moves to review")
+        elif status in {"FIND MATE IN TWO", "FIND MATE IN ONE", "MATE WITH A BISHOP"}:
+            tips = ("Type the solving move", "Use ; to try it")
+        elif status == "PUZZLE SOLVED":
+            tips = ("Puzzle complete", "Edit moves to retry")
         elif status in {"ADD ORIGIN", "ILLEGAL MOVE", "SPECIAL MOVE"}:
             tips = ("Edit the last move", "Use ; to play")
         else:

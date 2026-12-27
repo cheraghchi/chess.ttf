@@ -22,7 +22,7 @@ def definitions():
         f"@TurnCheckDestinations = {group(TRIAL_TO)};",
         f"@TurnCheckBackups = {group(BACKUPS)};",
         "@TurnCheckMarks = [@TurnCheckOrigins @TurnCheckDestinations @TurnCheckBackups];",
-        "@TurnCheckFocus = [@TurnProbeOrdinals @TurnMoveFromCodes @TurnMoveToCodes @EpQueryPending @TurnMovePromotionBase];",
+        "@TurnCheckFocus = [@TurnProbeOrdinals @TurnMoveFromCodes @TurnMoveToCodes @EpQueryPending @TurnMovePromotionBase @CastleHintPending];",
         "@TurnCheckNotice = [@SanSafetyBadWatch @TurnCheckDestinations];",
         "@TurnCheckRollback = [@SANBase @TurnCheckBackups];",
         "@TurnCheckPair = [@SANLifted @SANLanding @TurnPromotionFocused];",
@@ -121,10 +121,13 @@ def program():
                 f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
                 "@TurnMoveToCodes' lookup turnCheckFocusTo @EpQueryPending' lookup epQueryFocusVictim;",
                 f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
+                "@TurnMoveToCodes' lookup turnCheckFocusTo @CastleHintPending' lookup castleHintFocus;",
+                f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
                 "@TurnMoveToCodes' lookup turnCheckFocusTo;",
             ], "UseMarkFilteringSet @TurnCheckFocus"),
             ("Select", ["    sub @SANBase' lookup turnCheckChooseSquares;"], "0"),
-            ("Place", ["    sub @SANLanding' lookup turnCheckPlacePiece;"], "0"),
+            ("Place", ["    sub @CastleHintFocused' lookup castleHintPlaceRooks;",
+                       "    sub @SANLanding' lookup turnCheckPlacePiece;"], "0"),
             ("Watch", ["    sub @SANBothKings' lookup turnCheckWatchOpponent;"], "0"),
             ("Safety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
             *mate.stages(),
@@ -135,7 +138,8 @@ def program():
             ("MoverSafety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
             ("AttackCost", ["    sub @TurnRankTrial' lookup turnRankChargeAttack lookup turnRankFinishTrial;"], "0"),
             *mate.promote_stages(),
-            ("ResetMover", ["    sub [@SANKWhite @SANKBlack @SANBadKing]' lookup sanSharedRestore;"], "0"),
+            ("ResetMover", ["    sub @CastleHintFocused' lookup castleHintRestoreRooks lookup castleHintUnfocus;",
+                            "    sub [@SANKWhite @SANKBlack @SANBadKing]' lookup sanSharedRestore;"], "0"),
             ("Remove", ["    sub @SANBase' lookup turnCheckReplaceOccupant;"], "0"),
             ("Restore", ["    sub @TurnCheckMarks' lookup turnCheckRestoreOccupant;",
                          "    sub @SANScratch' lookup sanSharedRestore;",

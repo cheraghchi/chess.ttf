@@ -157,6 +157,7 @@ def definitions(track_repetition=False):
 
     return [
         _class("CastleRights", RIGHTS),
+        *named_lookup("castleNewRights", [f"    sub sanQueueW by {RIGHTS[-1]} sanQueueW;"], extension=False),
         _class("CastleNotation", TOKENS),
         _class("CastleProbeOrigins", probe_starts),
         _class("CastleMoveOrigins", move_starts),
@@ -171,7 +172,10 @@ def definitions(track_repetition=False):
 
 
 def initialize():
-    return named_lookup("castleOpenRights", [f"    sub sanQueueW by {RIGHTS[-1]} sanQueueW;"], extension=False)
+    return named_lookup("castleOpenRights", [
+        "    ignore sub @CastleRights sanQueueW';",
+        "    sub sanQueueW' lookup castleNewRights;",
+    ], lookup_flag="UseMarkFilteringSet @CastleRights", extension=False)
 
 
 def reject_unsafe():

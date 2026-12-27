@@ -6,6 +6,7 @@ from board_defense import PIN_STATES
 from board_geom import SLOTS, at, group, name, named_lookup, neighbors, single_lookup
 from chess_legal import query_lookup
 from chess_type import text_width, write_text
+import chess_castle_query as castling
 import chess_ep_query as en_passant
 import chess_mate_probe as mate
 import chess_turn_check as checks
@@ -44,6 +45,7 @@ def states():
 
 def glyphs():
     yield from display.glyphs()
+    yield from castling.glyphs()
     yield from checks.glyphs()
     yield from mate.glyphs()
     yield from forcing.glyphs()
@@ -78,6 +80,7 @@ def definitions(panels):
         *geometry.definitions(),
         *threat.definitions(),
         *promotion.definitions(panels),
+        *castling.definitions(panels),
         *checks.definitions(),
         *rank.definitions(panels),
         *mate.definitions(panels),
@@ -96,7 +99,7 @@ def definitions(panels):
         "@TurnKingPairParts = [@TurnKingFrom @TurnKingChosen];",
         _class("TurnKingPairs", KING_PAIRS.values()),
         "@TurnMarks = [@TurnMoveMarks @TurnCheckMarks @TurnRankMarks @TurnSanMarks "
-        "@TurnMateMarks @TurnForcingMarks @TurnPromotionMarks @TurnKingFrom @TurnKingAllCaptures "
+        "@TurnMateMarks @TurnForcingMarks @TurnPromotionMarks @CastleHintMarks @TurnKingFrom @TurnKingAllCaptures "
         "@TurnKingAllQuiets @TurnKingPairs];",
         *named_lookup("turnSaveKing", save_king, extension=False),
         *named_lookup("turnSaveFlight", save_flight, extension=False),
@@ -198,6 +201,7 @@ def before_restore():
         *forcing.remove_duplicate_records(),
         *en_passant.turn_choices(),
         *promotion.turn_choices(),
+        *castling.turn_choices(),
         *display.numbering(),
         *notation.program(),
         *geometry.restore(),
@@ -212,6 +216,7 @@ def finish(panels, history):
     visible = "[panelHintsTurn flippanelHintsTurn panelHintsTurnEmpty flippanelHintsTurnEmpty]"
     result = [
         *rank.program(valid),
+        *castling.clear_pending(),
         *named_lookup("turnOpenPanel", [
             f"    sub {upright}' @Queue @TurnQueries by panelHintsTurn;",
             f"    sub {flipped}' @Queue @TurnQueries by flippanelHintsTurn;",

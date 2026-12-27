@@ -22,12 +22,8 @@ EVAL_LIMIT = (39 + 8 * (PIECE_VALUES["Q"] - PIECE_VALUES["P"])) * UNITS_PER_POIN
 BALANCES = range(-EVAL_LIMIT, EVAL_LIMIT + 1)
 OUTCOMES = ("WhiteMate", "BlackMate", "Draw")
 RESULTS = (*BALANCES, *OUTCOMES)
-# Keep the full internal balance. Only the extreme labels share a drawing,
-# so that the font can retain its glyph names within the TrueType index limit.
-DISPLAY_LIMIT = 96 * UNITS_PER_POINT
-EXACT_RESULTS = (*range(-DISPLAY_LIMIT, DISPLAY_LIMIT + 1), *OUTCOMES)
-DRAWINGS = (*EXACT_RESULTS, "WhiteAhead", "BlackAhead")
 BAR_SCALE = 8 * UNITS_PER_POINT
+BAR_LEVELS = (*range(-BAR_SCALE, BAR_SCALE + 1), *OUTCOMES)
 BAR_WIDTH = 67
 BAR_BORDER = 7
 BAR_HEIGHT = CELL * 8
@@ -47,8 +43,12 @@ def _state(value):
     return "evalBalance" + _suffix(value)
 
 
-def _drawing(style, value):
+def _bar_name(style, value):
     return "eval" + style + _suffix(value)
+
+
+def _label_name(value):
+    return "evalLabel" + _suffix(value)
 
 
 def _class(label, glyphs):
@@ -96,72 +96,77 @@ def _bar(path, x, white_fraction, white_bottom):
     box(path, x + BAR_WIDTH, middle - 2, 10, 4)
 
 
-def _art(style, value):
+def _view(style):
+    return next((view for view in VIEWS if style == view.mode.title()), None)
+
+
+def _bar_level(value):
+    return max(-BAR_SCALE, min(BAR_SCALE, value)) if isinstance(value, int) else value
+
+
+def _bar_art(style, value):
     path = Path()
-    view = next((view for view in VIEWS if style == view.mode.title()), None)
+    view = _view(style)
     # Marks are placed just after the panel advance, like the board tiles.
     # The center view's later padding does not affect this origin.
     advance = view.advance if view else HISTORY_ADVANCE
     x = BOARD_X + BAR_HEIGHT + 30 - advance
-    if value == "Draw":
-        white_fraction = 0.5
-        label = "Eval   Draw"
-    elif value in ("WhiteAhead", "BlackAhead"):
-        white_fraction = float(value == "WhiteAhead")
-        label = f"Eval   {DISPLAY_LIMIT // UNITS_PER_POINT}+ {value.removesuffix('Ahead')}"
-    elif isinstance(value, str):
-        white_fraction = float(value == "WhiteMate")
-        label = f"Eval   {value.removesuffix('Mate')} mate"
-    else:
-        white_fraction = (max(-BAR_SCALE, min(BAR_SCALE, value)) + BAR_SCALE) / (2 * BAR_SCALE)
-        side = "White" if value > 0 else "Black"
-        points = f"{abs(value) / UNITS_PER_POINT:.2f}".rstrip("0").rstrip(".")
-        label = "Eval   Even" if value == 0 else f"Eval   +{points} {side}"
+    white_fraction = ((value + BAR_SCALE) / (2 * BAR_SCALE) if isinstance(value, int)
+                      else {"Draw": 0.5, "WhiteMate": 1.0, "BlackMate": 0.0}[value])
     _bar(path, x, white_fraction, style != BLACK_BOTTOM)
-    sidebar_offset = 0
     if view:
         _bar(path, x + view.board_offset, white_fraction, False)
-        sidebar_offset = view.board_offset
-        if style == "Split":
-            sidebar_offset = SPLIT_FOOTER_X - 2246
-    # The dual sidebar has a free line where the single board shows its orientation.
-    label_baseline = 961 if view else 75
-    write_text(path, label, 2246 + sidebar_offset - advance, label_baseline, 92, weight="semibold")
+    return path
+
+
+def _label_art(value):
+    if value == "Draw":
+        label = "Eval   Draw"
+    elif isinstance(value, str):
+        label = f"Eval   {value.removesuffix('Mate')} mate"
+    elif value == 0:
+        label = "Eval   Even"
+    else:
+        side = "White" if value > 0 else "Black"
+        points = f"{abs(value) / UNITS_PER_POINT:.2f}".rstrip("0").rstrip(".")
+        label = f"Eval   +{points} {side}"
+    path = Path()
+    write_text(path, label, 0, 0, 92, weight="semibold")
     return path
 
 
 def glyphs():
     for result in RESULTS:
         yield _state(result), None, 0
+        yield _label_name(result), _label_art(result), 0
     for style in STYLES:
-        for result in DRAWINGS:
-            yield _drawing(style, result), _art(style, result), 0
+        for level in BAR_LEVELS:
+            yield _bar_name(style, level), _bar_art(style, level), 0
 
 
 def definitions(panels):
     balances = [_state(points) for points in BALANCES]
     results = [_state(result) for result in RESULTS]
-    drawings = {style: [_drawing(style, result) for result in DRAWINGS] for style in STYLES}
+    bars = {style: [_bar_name(style, level) for level in BAR_LEVELS] for style in STYLES}
+    labels = [_label_name(result) for result in RESULTS]
     game_panels = [panel for style in STYLES for panel in _panels(style, panels)]
     yields = [
         _class("EvalBalances", balances),
         _class("EvalResults", results),
-        _class("EvalMarks", [*results, *(glyph for row in drawings.values() for glyph in row)]),
+        _class("EvalLabels", labels),
+        _class("EvalMarks", [*results, "@EvalLabels", *(glyph for row in bars.values() for glyph in row)]),
         _class("EvalPanels", game_panels),
         *named_lookup("evalSeed", [
             f"    sub {panel} by {panel} {_state(0)};" for panel in game_panels
         ], extension=False),
     ]
-    exact = group(_state(result) for result in EXACT_RESULTS)
-    white_ahead = group(_state(score) for score in range(DISPLAY_LIMIT + 1, EVAL_LIMIT + 1))
-    black_ahead = group(_state(score) for score in range(-EVAL_LIMIT, -DISPLAY_LIMIT))
     for style in STYLES:
         yields.extend((
             _class("EvalPanel" + style, _panels(style, panels)),
+            _class("EvalBars" + style, bars[style]),
             *named_lookup("evalDraw" + style, [
-                f"    sub {exact} by {group(_drawing(style, result) for result in EXACT_RESULTS)};",
-                f"    sub {white_ahead} by {_drawing(style, 'WhiteAhead')};",
-                f"    sub {black_ahead} by {_drawing(style, 'BlackAhead')};",
+                f"    sub {_state(result)} by {_bar_name(style, _bar_level(result))} {_label_name(result)};"
+                for result in RESULTS
             ], extension=False),
         ))
     signed_values = dict.fromkeys(points for square in range(SLOTS) for points in _as_signed_pieces(square))
@@ -206,7 +211,21 @@ def program():
 def flip_program():
     """Follow the local single-board OpenType flip without changing the score."""
     return named_lookup("evalFlip", [
-        f"    sub {_drawing(style, value)} by {_drawing(other, value)};"
+        f"    sub {_bar_name(style, value)} by {_bar_name(other, value)};"
         for style, other in ((WHITE_BOTTOM, BLACK_BOTTOM), (BLACK_BOTTOM, WHITE_BOTTOM))
-        for value in DRAWINGS
+        for value in BAR_LEVELS
     ], extension=False)
+
+
+def positioning():
+    """Share a single label outline across the five board layouts."""
+    positions = []
+    for style in STYLES:
+        view = _view(style)
+        if view is None:
+            x, y = 2246 - HISTORY_ADVANCE, 75
+        else:
+            x = (SPLIT_FOOTER_X if style == "Split" else 2246 + view.board_offset) - view.advance
+            y = 961
+        positions.append(f"    pos @EvalBars{style} @EvalLabels' <{x} {y} 0 0>;")
+    return ["feature mark {", *named_lookup("evalPositionLabel", positions, extension=False), "} mark;"]

@@ -30,11 +30,27 @@ def definitions():
         single_lookup("drawClockResetUnits", "@DrawClockUnits", UNITS[0]),
         advance_tens,
         advance_units,
+        *named_lookup("drawClockSeedPanel", [
+            f"    sub panel by panel {TENS[0]} {UNITS[0]};",
+        ], extension=False),
+        *named_lookup("drawClockStopQueue", [
+            f"    sub {TENS[-1]} {UNITS[0]} @SANWhiteQueue' by {STOPPED[0]};",
+            f"    sub {TENS[-1]} {UNITS[0]} @SANBlackQueue' by {STOPPED[1]};",
+        ], lookup_flag="UseMarkFilteringSet @DrawClockMarks", extension=False),
     ]
 
 
 def initialize():
-    return named_lookup("drawClockSeed", [f"    sub panel by panel {TENS[0]} {UNITS[0]};"], extension=False)
+    return named_lookup("drawClockSeed", [
+        "    ignore sub panel' @DrawClockTens;",
+        "    sub panel' lookup drawClockSeedPanel;",
+    ], lookup_flag="UseMarkFilteringSet @DrawClockMarks", extension=False)
+
+
+def stop_ready(stage):
+    return named_lookup(f"drawClockStopReady{stage}", [
+        "    sub @SANQueues' lookup drawClockStopQueue;",
+    ], extension=False)
 
 
 def update(ply):
@@ -46,15 +62,6 @@ def update(ply):
         f"    sub @DrawClockTens' lookup drawClockAdvanceTens {UNITS[-1]}' lookup drawClockAdvanceUnits"
         " @SANCommit @DrawClockQuietMoves;",
         "    sub @DrawClockUnits' lookup drawClockAdvanceUnits @SANCommit @DrawClockQuietMoves;",
-    ], lookup_flag="UseMarkFilteringSet @DrawClockMarks", extension=False)
-
-
-def stop(ply):
-    if ply < 149:
-        return []
-    return named_lookup(f"drawClockStop{ply:02}", [
-        f"    sub {TENS[-1]} {UNITS[0]} @SANWhiteQueue' by {STOPPED[0]};",
-        f"    sub {TENS[-1]} {UNITS[0]} @SANBlackQueue' by {STOPPED[1]};",
     ], lookup_flag="UseMarkFilteringSet @DrawClockMarks", extension=False)
 
 

@@ -14,6 +14,8 @@ RAW_CHARS = "".join(chr(value) for value in range(32, 127))
 SEPARATORS = " ;"
 PASTE_START = "sanLexPasteStart"
 PASTE_END = "sanLexPasteEnd"
+CLAIM_TOKEN = "sanDrawClaim"
+PROPOSED_CLAIM_TOKEN = "sanProposedDrawClaim"
 
 
 def _raw(char):
@@ -87,6 +89,9 @@ def definitions(paste=True):
         _lex_class("SanLexPromotionUpper", _names(PROMOTION_PIECES, scoped_glyph)),
         "@SanLexPromotion = [@SanLexPromotionLower @SanLexPromotionUpper];",
         *_case_binding("sanLexPromote", "SanLexPromotion", _promotion_tokens()),
+        _binding("sanLexClaim", group(_names("cC", scoped_glyph)), CLAIM_TOKEN),
+        _binding("sanLexProposedClaim", group(_names("cC", scoped_glyph)), PROPOSED_CLAIM_TOKEN),
+        _binding("sanLexEraseClaimLetters", group(_names("lLaAiImM", scoped_glyph)), "sanLexDrop"),
     ] if not paste else []
     return [
         _lex_class("SanLexRaw", _names(RAW_CHARS, _raw)),
@@ -170,6 +175,24 @@ def _match(fields, bind):
     return "@SanLexBoundary " + " ".join(tokens)
 
 
+def _claim_grammar():
+    def word(action):
+        return [(group(_names(char + char.upper(), scoped_glyph)),
+                 action if char == "c" else "sanLexEraseClaimLetters") for char in "claim"]
+
+    space = (scoped_glyph(" "), "sanLexMakeBoundary")
+    separator = (scoped_glyph(";"), "sanLexMakeBoundary")
+    current = word("sanLexClaim")
+    prospective = word("sanLexProposedClaim")
+    for length in range(4, 0, -1):
+        gap = [space] * length
+        yield f"    sub {_match([*prospective, *gap], True)} @SanLexBody;"
+        yield f"    sub {_match([*current, *gap, separator], True)};"
+    yield f"    sub {_match([*current, separator], True)};"
+    yield f"    ignore sub {_match([*current, space], False)} @SanLexScoped;"
+    yield f"    sub {_match([*current, space], True)};"
+
+
 def _grammar_rules(commit=False):
     yield "    sub @SanLexBoundary @SanLexSeparator' by sanLexBound;"
     # The last dot becomes the next move's boundary, including in `1.e4`.
@@ -186,6 +209,7 @@ def _grammar_rules(commit=False):
         yield f"    sub {_match(fields, True)};"
     # PGN numeric annotation glyphs are separate tokens (for example, $14).
     if commit:
+        yield from _claim_grammar()
         for digits in range(3, 0, -1):
             fields = [(scoped_glyph("$"), "sanLexErase")]
             fields += [("@SanLexDigit", "sanLexErase")] * digits
@@ -241,12 +265,13 @@ def program(commit=False, extra_spaces=()):
     scope = [] if commit else [
         f"    sub [{PASTE_START} @SanLexPasteScoped] @SanLexRaw' by @SanLexPasteScoped;"
     ]
-    scope.append("    sub [sanStart @SanLexScoped] @SanLexRaw' by @SanLexScoped;")
+    opener = "[sanStart sanLexBound @SanLexScoped]" if commit else "[sanStart @SanLexScoped]"
+    scope.append(f"    sub {opener} @SanLexRaw' by @SanLexScoped;")
     if extra_spaces:
         spaces = group(extra_spaces)
         if not commit:
             scope.append(f"    sub [{PASTE_START} @SanLexPasteScoped] {spaces}' by {_paste_scoped(' ')};")
-        scope.append(f"    sub [sanStart @SanLexScoped] {spaces}' by {scoped_glyph(' ')};")
+        scope.append(f"    sub {opener} {spaces}' by {scoped_glyph(' ')};")
     decorations = []
     if commit:
         tail = "[@SanLexRank @SanLexSuffix]"
@@ -312,6 +337,8 @@ def glyph_names(paste=True):
         yield from _names(RAW_CHARS, _paste_scoped)
         yield from (PASTE_START, PASTE_END)
     else:
+        yield CLAIM_TOKEN
+        yield PROPOSED_CLAIM_TOKEN
         yield from _promotion_tokens()
         for i in range(SLOTS):
             yield from (promotion_coordinate(i, piece) for piece in PROMOTION_PIECES)
@@ -354,6 +381,8 @@ def fallback_text(glyph):
         return "O-O "
     if glyph == "sanCastleQ":
         return "O-O-O "
+    if glyph in (CLAIM_TOKEN, PROPOSED_CLAIM_TOKEN):
+        return "claim "
     if glyph in ("sanNotePlus", "sanNoteMate"):
         return "+" if glyph == "sanNotePlus" else "#"
     return ""

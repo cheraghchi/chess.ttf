@@ -3,7 +3,7 @@
 
 """Recognize stalemate and material that cannot yield checkmate."""
 
-from board_geom import LINES, SIDE, SLOTS, at, board_class, group, name, named_lookup
+from board_geom import LINES, PIECES, SIDE, SLOTS, at, board_class, group, name, named_lookup
 from chess_last_move import active
 
 PANELS = {"panelStalemate": "STALEMATE", "panelDeadPosition": "DEAD POSITION"}
@@ -23,6 +23,22 @@ def _bishop_color(light):
             if (sum(divmod(square, SIDE)) % 2 == 1) == light}
 
 
+def _pawn_fences():
+    # Eight opposed pairs staggered across neighboring files cannot advance
+    # or capture. A king stays on its side: any opposing pawn it could reach
+    # is guarded by a neighboring pawn. Without EP the wall cannot open.
+    for base in range(1, SIDE - 3):
+        for parity in (0, 1):
+            pawns = {}
+            for file in range(SIDE):
+                square = (base + (file + parity) % 2) * SIDE + file
+                pawns[square] = name("tile", square, "P")
+                pawns[square + SIDE] = name("tile", square + SIDE, "p")
+            white_king = group(name("tile", square, "K") for square in range(base * SIDE))
+            black_king = group(name("tile", square, "k") for square in range((base + 3) * SIDE, SLOTS))
+            yield " ".join((white_king, *(pawns[i] for i in sorted(pawns)), black_king))
+
+
 def definitions():
     non_kings = [name("tile", square, piece) for square in range(SLOTS) for piece in NON_KINGS]
     result = [
@@ -35,6 +51,7 @@ def definitions():
         "@DrawReplyScan = [@DrawProbes @ReplySquares];",
         f"@DrawNonKings = {group(non_kings)};",
         f"@DrawKnights = {board_class(('tile',), 'Nn')};",
+        f"@DrawFencePieces = {board_class(('tile',), PIECES[1:])};",
     ]
     for light, label in ((True, "Light"), (False, "Dark")):
         bishops = _bishop_color(light)
@@ -57,10 +74,11 @@ def definitions():
         for file in range(SIDE):
             landing, origin = landing_rank * SIDE + file, origin_rank * SIDE + file
             result.append(f"@DrawEp{side}{file} = [{at(landing, pawn)} {active(landing)} {active(origin)}];")
-    return result + _replay_definitions()
+    return result + _replay_definitions() + _initial_definitions()
 
 
 def _replay_definitions():
+    from chess_draw_clock import STOPPED
     from chess_history import SIDES
 
     result = [
@@ -69,6 +87,14 @@ def _replay_definitions():
         *named_lookup("drawFlagDeadReplay", [
             f"    sub sanCommit{side} by {REPLAY_DEAD} sanCommit{side};" for side in SIDES
         ], extension=False),
+        *named_lookup("drawReplayStopQueue", [
+            f"    sub {REPLAY_DEAD} @SAN{side}Queue' by {stop};"
+            for side, stop in zip(("White", "Black"), STOPPED)
+        ], lookup_flag="UseMarkFilteringSet @DrawReplayMark", extension=False),
+        *named_lookup("drawReplayFence", [
+            f"    sub {fence} [sanCommitW sanCommitB]' lookup drawFlagDeadReplay;"
+            for fence in _pawn_fences()
+        ], lookup_flag="UseMarkFilteringSet @DrawFencePieces", extension=False),
     ]
     for color in ("Light", "Dark"):
         incompatible = f"@DrawExcept{color}Bishops"
@@ -88,20 +114,38 @@ def _replay_definitions():
 
 def replay_probe(ply):
     """Recheck material only after a capture or promotion changes it."""
-    probe = "@SANCommit' lookup drawReplayLight lookup drawReplayDark lookup drawReplayKnight"
+    probe = "@SANCommit' lookup drawReplayLight lookup drawReplayDark lookup drawReplayKnight lookup drawReplayFence"
     return named_lookup(f"drawReplayProbe{ply:02}", [
         f"    sub {probe} @SANCapture;",
         f"    sub {probe} @SANAnyKind @SANQualifiers @SANPromotionCoordinates;",
+        "    sub @SANCommit' lookup drawReplayFence sanKind.P;",
     ], extension=False)
 
 
-def replay_stop(ply):
+def _initial_definitions():
     from chess_draw_clock import STOPPED
 
-    return named_lookup(f"drawReplayStop{ply:02}", [
-        f"    sub {REPLAY_DEAD} @SAN{side}Queue' by {stop};"
-        for side, stop in zip(("White", "Black"), STOPPED)
-    ], lookup_flag="UseMarkFilteringSet @DrawReplayMark", extension=False)
+    result = []
+    for filter_set, label in (("@DrawExceptLightBishops", "Light"), ("@DrawExceptDarkBishops", "Dark")):
+        result += named_lookup(f"drawInitial{label}", [
+            f"    ignore sub {filter_set} @SANQueues';",
+            *(f"    sub @SAN{side}Queue' by {stop};" for side, stop in zip(("White", "Black"), STOPPED)),
+        ], lookup_flag=f"UseMarkFilteringSet {filter_set}", extension=False)
+    result += named_lookup("drawInitialKnight", [
+        "    ignore sub @DrawNonKings @DrawNonKings @SANQueues';",
+        *(f"    sub @DrawKnights @SAN{side}Queue' by {stop};"
+          for side, stop in zip(("White", "Black"), STOPPED)),
+    ], lookup_flag="UseMarkFilteringSet @DrawNonKings", extension=False)
+    result += named_lookup("drawInitialFence", [
+        f"    sub {fence} {queue}' by {stop};"
+        for fence in _pawn_fences() for queue, stop in zip(("sanQueueW", "sanQueueB"), STOPPED)
+    ], lookup_flag="UseMarkFilteringSet @DrawFencePieces", extension=False)
+    return result
+
+
+def replay_initial(stage):
+    checks = " ".join(f"lookup drawInitial{label}" for label in ("Light", "Dark", "Knight", "Fence"))
+    return named_lookup(f"drawCheckInitial{stage}", [f"    sub @SANQueues' {checks};"], extension=False)
 
 
 def replay_cleanup():
@@ -181,7 +225,11 @@ def dead_position():
             f"    ignore sub {panels}' {incompatible};",
             f"    sub {panels}' by panelDeadPosition;",
         ], lookup_flag=f"UseMarkFilteringSet {incompatible}", extension=False)
-    return result + named_lookup("drawDeadKnight", [
+    result += named_lookup("drawDeadKnight", [
         f"    ignore sub {panels}' @DrawNonKings @DrawNonKings;",
         f"    sub {panels}' @DrawKnights by panelDeadPosition;",
     ], lookup_flag="UseMarkFilteringSet @DrawNonKings", extension=False)
+    result += named_lookup("drawDeadFence", [
+        f"    sub {panels}' {fence} [queueW queueB] by panelDeadPosition;" for fence in _pawn_fences()
+    ], lookup_flag="UseMarkFilteringSet @DrawFencePieces", extension=False)
+    return result

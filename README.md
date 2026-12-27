@@ -4,15 +4,15 @@
 
 [![Chess.ttf renders the Italian Game from typed moves](chess-social-card.png)](https://mahdi.ch/chess.ttf/)
 
-[Get Chess.ttf](Chess.ttf) · Version 1.331 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.340 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
-**`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules validate moves, handle castling, en passant, and promotion, detect check and checkmate, and draw the board and score with an evaluation bar and ranked move hints. Draw support includes stalemate, common dead positions, 50-move and threefold claims, and automatic 75-move and fivefold draws. Repetition detection covers verified four-ply return cycles. A compatible editor applies the rules through normal text shaping. Players choose their moves.
+**`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules validate moves, handle castling, en passant, and promotion, detect check and checkmate, and draw the board and score with an evaluation bar and ranked move hints. Draw support includes stalemate, recognized dead positions, and move-count and repetition draws. Load a custom position, solve an in-font puzzle, or compare two continuations in the same line. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
 Chess was created by Mahdi Cheraghchi using generative AI tools.
 
 The editor keeps the original move text editable and syncs that text during shared play. Each player's copy of the font works out the position and draws the game locally. Outside a game line, Chess works as a regular Inter-based sans serif.
 
-[Quick start](#quick-start) · [Commands and notation](#commands-and-notation) · [Evaluation bar](#evaluation-bar) · [Legal move queries](#legal-move-queries) · [Draws](#draws) · [Flip the board](#flip-the-board) · [Play with two people](#play-with-two-people) · [Install by platform](#install-by-platform) · [App settings](#app-settings) · [Browser preview](#browser-preview) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works) · [Build from source](#build-from-source)
+[Quick start](#quick-start) · [Commands and notation](#commands-and-notation) · [Evaluation bar](#evaluation-bar) · [Legal move queries](#legal-move-queries) · [Draws](#draws) · [Custom positions and puzzles](#custom-positions-puzzles-and-comparisons) · [Flip the board](#flip-the-board) · [Play with two people](#play-with-two-people) · [Install by platform](#install-by-platform) · [App settings](#app-settings) · [Browser preview](#browser-preview) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works) · [Build from source](#build-from-source)
 
 ## Quick start
 
@@ -57,12 +57,12 @@ Earlier compact Chess keywords and `solo` Chess keywords still work. To reopen a
 - An illegal move leaves the pieces where they were. Edit the last move and commit it again. If Backspace removes a commit separator, that move becomes pending and the board goes back one position. For precise edits, copy the line into a plain-text view or temporarily use a different font while editing.
 - The board highlights the starting and ending squares of the last played move. For castling, those are the king’s two squares. The highlight follows the position as you edit the game and remains visible while you type or correct the next move.
 - Enter en passant as an ordinary pawn capture, such as `exd6`. Try `\chess;e4;a6;e5;d5;exd6;`. White’s pawn moves from e5 to d6 and the pawn on d5 disappears. The capture is available only on the immediate reply to that pawn’s double advance, and it must leave the capturing king safe.
-- When a pawn reaches the far rank, add `=Q`, `=R`, `=B`, or `=N` to choose its new piece. For example, `g8=N` promotes to a knight, and `gxh8=Q` captures and promotes to a queen. The score computes `+` or `#` for promotion. After any number of promotions, use the usual SAN file, rank, or square when pieces of the same type can reach the same destination.
+- When a pawn reaches the far rank, add `=Q`, `=R`, `=B`, or `=N` to choose its new piece. For example, `g8=N` promotes to a knight, and `gxh8=Q` captures and promotes to a queen. The score computes check and mate markers from the actual position. After any number of promotions, use the usual SAN file, rank, or square when pieces of the same type can reach the same destination.
 - The score can hold **150 full moves** (300 individual turns, or plies). It shows the current page of the move list. To review an earlier position, copy the source line and trim the copy after the move you want.
 
 ### Evaluation bar
 
-The bar combines material and central occupation. A pawn is worth 1, a knight or bishop 3, a rook 5, and a queen 9. A pawn on d4, e4, d5, or e5 earns another 0.25, as does a knight or bishop in the central sixteen squares from c3 to f6. The bar fills at an eight-point lead. Leads above 96 points display as 96+. Checkmate fills the winner’s side, and a draw centers the bar.
+The bar combines material and central occupation. A pawn is worth 1, a knight or bishop 3, a rook 5, and a queen 9. A pawn on d4, e4, d5, or e5 earns another 0.25, as does a knight or bishop in the central sixteen squares from c3 to f6. The bar fills at an eight-point lead and the label shows the full score. Checkmate fills the winner’s side, and a draw centers the bar.
 
 Try `\chess;e4;d5;exd5;`. White is a pawn ahead and has a pawn in the center, so the bar reads **Eval +1.25 White**. Append `Qxd5;` to bring it back to even.
 
@@ -74,7 +74,7 @@ Try `\chess;e4;d5;exd5;`. White is a pawn ahead and has a pawn in the center, so
 | `\chess;e4;e5;Nf3;?` | Ranked suggestions for Black in the current position. |
 | `\chess;?g1` | All ordinary legal destinations for the selected knight, `f3` and `h3`. |
 
-Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. Read the results from left to right across each row. The font considers up to 24 candidates, with separate slots for checking moves and en passant captures. It puts verified mates in one first. For other moves it favors safe destinations and profitable captures, uses attacked squares to estimate recapture risk, and rewards central development when material is even. The search is bounded to those candidates and the immediate reply. Both queries include legal en passant captures and promotions. The shortlist spells out a promotion such as `g8=N` or `gxh8=Q+`. The shortlist can evaluate up to three promotion destinations, with four piece choices each. A square query shows the legal destination and you choose the promotion piece when entering the move. The queries omit castling.
+Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. Read the results from left to right across each row. The font considers up to 24 candidates, with separate slots for checking moves and en passant captures. It puts verified mates in one first. For other moves it favors safe destinations and profitable captures, uses attacked squares to estimate recapture risk, and rewards central development when material is even. The search is bounded to those candidates and the immediate reply. Both queries include legal en passant captures and promotions. The shortlist spells out a promotion such as `g8=N` or `gxh8=Q+`. The shortlist can evaluate up to three promotion destinations, with four piece choices each. A square query shows the legal destination and you choose the promotion piece when entering the move. The shortlist can show castling as `O-O` or `O-O-O`. A king query includes legal castling destinations.
 
 The display includes `x` for captures and enough of the origin square to identify the piece when two legal moves share a destination, as in `Ngf3` or `N3d2`. In the rare position where Chess can read `bxc4` as either a bishop or pawn capture, it shows an explicit pawn `P` or a bishop origin. The shortlist marks check with `+` and a verified mate with `#`. Try `\chess;f3;e5;g4;?` to see Black’s `Qh4#` at the top.
 
@@ -92,16 +92,40 @@ Paste the algebraic **move text** onto one line after a Chess command. The semic
 
 Move numbers, `1...` for Black, check and mate signs, `!?`, numeric annotations such as `$1`, and common result markers such as `1-0` are accepted. Leave out PGN headers, brace comments, variations, and line breaks.
 
-Chess uses the standard starting position and validates ordinary moves, castling on either side, en passant, and pawn promotion. When it detects checkmate, it adds `#` to the last score entry and displays the winner. A resignation or agreed draw can be recorded beside the game line. A pasted result marker leaves the score and board at their last played position. The 136-move 2021 championship game between Magnus Carlsen and Ian Nepomniachtchi is a tested example. [Lichess Game 6](https://lichess.org/broadcast/world-chess-championship-2021/game-6/h7a3P5YF) · [FIDE game report](https://www.fide.com/fide-world-championship-2021-are-we-there-yet/)
+A game usually begins from the standard starting position. The font validates ordinary moves, castling on either side, en passant, and every promotion choice. It writes `+` for check and `#` for checkmate in the score, using the position to determine the suffix. When checkmate ends the game, the font displays the winner. If extra moves appear after checkmate in a pasted line, trim them to show the final result. A resignation or agreed draw can be recorded beside the game line. A pasted result marker leaves the score and board at their last played position. The 136-move 2021 championship game between Magnus Carlsen and Ian Nepomniachtchi is a tested example. [Lichess Game 6](https://lichess.org/broadcast/world-chess-championship-2021/game-6/h7a3P5YF) · [FIDE game report](https://www.fide.com/fide-world-championship-2021-are-we-there-yet/)
 
 ## Draws
 
 - **Stalemate.** The side to move has no legal move and its king is safe.
-- **Dead position.** The font recognizes bare kings, a single bishop or knight against a king, and positions with only kings and bishops confined to the same square color.
+- **Dead position.** The font recognizes bare kings, a single bishop or knight against a king, positions with only kings and bishops confined to the same square color, and certain fully locked pawn formations that keep the kings on opposite sides.
 - **50 and 75 moves.** After 50 moves by each side without a pawn move or capture, the font shows that a draw can be claimed. At 75 it ends the game automatically. Checkmate on the last move takes precedence. Any pawn move or capture restarts the count.
-- **Repetition.** The font verifies consecutive four-ply return cycles in which each player reverses a quiet move. It shows a claim on the third verified occurrence and ends the game on the fifth. Castling-right changes break a cycle. Immediately after a double pawn advance, the font conservatively excludes that occurrence if an opposing pawn is beside the pawn that advanced. Longer or irregular repetitions and proposed-move claims need manual review. [FIDE Laws of Chess, articles 5 and 9](https://handbook.fide.com/chapter/e012023)
+- **Repetition.** The font compares eligible positions up to eight half-moves apart, even when the intervening moves differ. It checks the pieces, side to move, castling rights, and whether an en passant capture is legal. A chain of three verified occurrences allows a claim, and a chain of five ends the game. Repetitions with a gap of more than eight half-moves and unusual dead positions may need manual adjudication. [FIDE Laws of Chess, articles 5 and 9](https://handbook.fide.com/chapter/e012023)
 
-Try `\chess;Nf3;Nf6;Ng1;Ng8;Nf3;Nf6;Ng1;Ng8;` to see a threefold claim. Repeat the four moves twice more to see an automatic draw.
+Append `claim;` to claim an eligible threefold or 50-move draw. For either rule you can announce a qualifying legal move with `claim <SAN>;`. If the claim succeeds, the game ends at the current position and the announced move is left out of the score. Try `\chess;Nf3;Nf6;Ng1;Ng8;Nf3;Nf6;Ng1;Ng8;` to see a threefold claim. Repeat the four moves twice more to see an automatic draw.
+
+Try an announced 50-move claim from a position with a halfmove clock of 99. In this example the announced castle is legal, so the draw takes effect before castling.
+
+```text
+\fen r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 99 51;claim O-O;
+```
+
+## Custom positions, puzzles, and comparisons
+
+Load the six FEN fields after `\fen`, then type `;` to open the board. Continue with normal SAN. Use `\no-eval-fen` to play from the setup without the evaluation or move hints.
+
+```text
+\fen r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1;O-O;
+```
+
+FEN sets the active player, castling rights, en passant, and the halfmove clock. Use one space between fields. The score starts with local move numbers, and the imported position is the first one counted for repetition. The font checks the fields and board layout. Historical reachability is the responsibility of the person supplying the position.
+
+Try `\puzzle;` or select another puzzle with `\puzzle;2;` or `\puzzle;3;`. Enter a move and a semicolon. When the first move in a multi-move puzzle is correct, the font plays the forced reply. The board stays at the current puzzle step while you edit an unfinished or incorrect answer. The puzzle view hides evaluation and hints.
+
+To compare two lines, begin with `\compare` and separate the lines with `|`. Include any shared opening moves on both sides. Use `\no-eval-compare` to view both lines without evaluation or hints.
+
+```text
+\compare;e4;e5;Nf3; | e4;e5;d4;
+```
 
 ## Flip the board
 
@@ -198,7 +222,7 @@ The current font was checked in HarfBuzz, macOS Core Text and AppKit, and browse
 
 ## Browser preview
 
-Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views and **Monochrome fallback** to preview the font’s regular outlines with the color layers disabled. **Fit** uses the same pixel-aligned board size in both previews. On narrow screens the preview can scroll to keep the pieces readable. **Copy text** copies the editable game line so you can share it or open it in another editor.
+Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. Its JavaScript updates the editable preview. Move validation, puzzles, and board rendering run in the font. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Open **FEN and castling hints**, **Play a puzzle**, or **Compare two lines** for the interactive examples. Use **Layout** to switch among the five regular board views and **Monochrome fallback** to preview the font’s regular outlines with the color layers disabled. **Fit** uses the same pixel-aligned board size in both previews. On narrow screens the preview can scroll to keep the pieces readable. **Copy text** copies the editable game line so you can share it or open it in another editor.
 
 ### Host the tester on GitHub Pages
 
