@@ -247,6 +247,7 @@
     gap: .7rem 1.4rem;
   }
   .command-tables table { width: 100%; border-collapse: collapse; }
+  .command-tables .setup-commands { grid-column: 1 / -1; }
   .command-tables caption {
     padding-block-end: .2rem;
     color: var(--ink);
@@ -424,10 +425,9 @@
 
   <div id="game-help">
     <p id="move-entry-help"><strong>Type or paste moves.</strong> Use <code>\chess</code> for either. Move numbers are optional. You can mix numbered and unnumbered moves, as in <code>\chess;1.e4;e5;2.Nf3;</code>.</p>
-    <p><strong>Try a position or puzzle.</strong> Start with <code>\fen</code> and paste a six-field FEN followed by <code>;</code>, or type <code>\puzzle;</code> for a tactic. Use <code>\puzzle;2;</code> or <code>\puzzle;3;</code> to choose another. <code>\compare</code> puts two move lines separated by <code>|</code> side by side. Use <code>\no-eval-fen</code> or <code>\no-eval-compare</code> to hide assistance.</p>
     <p><strong>Play a move.</strong> Type a space or <code>;</code> after each move, including the last move you paste.</p>
     <p><strong>Get move hints.</strong> <code>\chess;?</code> ranks moves for the side to play. <code>\chess;?g1</code> shows the knight’s legal destinations. Keep the <code>?</code> and type a suggestion to play it, as in <code>\chess;?Nf3;</code>.</p>
-    <p><strong>Chess rules.</strong> Chess.ttf runs a chess engine entirely in one TrueType file through ordinary font rendering. It validates moves, detects check and checkmate, handles en passant, promotion, and castling on both sides (<code>O-O</code> and <code>O-O-O</code>), and evaluates positions with ranked move hints. Draw support includes stalemate, recognized dead positions, the 50- and 75-move rules, and threefold and fivefold repetition with gaps of up to eight half-moves. Type <code>claim;</code> when the position qualifies, or <code>claim &lt;move&gt;;</code> to announce a qualifying move for either claim. The font highlights the last move and records up to 150 full moves.</p>
+    <p><strong>Chess rules.</strong> Chess.ttf runs a chess engine entirely in one TrueType file through ordinary font rendering. It validates moves, detects check and checkmate, handles en passant, promotion, and castling on both sides (<code>O-O</code> and <code>O-O-O</code>), and evaluates positions with ranked move hints. Draw support includes stalemate, recognized dead positions, the 50- and 75-move rules, and threefold and fivefold repetition with gaps of up to eight half-moves. The font highlights the last move and records up to 150 full moves.</p>
     <details id="game-commands" open>
       <summary>All commands</summary>
       <div class="command-tables">
@@ -453,8 +453,18 @@
             <tr role="row"><th scope="row">Both boards, score in middle</th><td><code>\no-eval-center-chess</code></td></tr>
           </tbody>
         </table>
+        <table class="setup-commands" role="table">
+          <caption>Positions, puzzles, and comparisons</caption>
+          <thead><tr><th scope="col">Mode</th><th scope="col">Commands</th></tr></thead>
+          <tbody role="rowgroup">
+            <tr role="row"><th scope="row">Load a FEN position</th><td><code>\fen</code> or <code>\no-eval-fen</code>. Add a space and the six FEN fields, then <code>;</code>.</td></tr>
+            <tr role="row"><th scope="row">Play a puzzle</th><td><code>\puzzle</code> opens the first puzzle. Use <code>\puzzle;2;</code> or <code>\puzzle;3;</code> for the others.</td></tr>
+            <tr role="row"><th scope="row">Compare two lines</th><td><code>\compare</code> or <code>\no-eval-compare</code>. Separate the move lines with <code>|</code>.</td></tr>
+          </tbody>
+        </table>
       </div>
-      <p>Both boards show the same position, with White at the bottom on the left board and Black at the bottom on the right. The opening command sets whether evaluation and hints are visible for the game.</p>
+      <p>The standard two-board views show the same position with White at the bottom on the left and Black at the bottom on the right. Commands that start with <code>\no-eval-</code> hide evaluation and hints.</p>
+      <p><strong>Claim a draw.</strong> Type <code>claim;</code> when the position qualifies, or <code>claim &lt;move&gt;;</code> to announce a qualifying move.</p>
     </details>
   </div>
 
