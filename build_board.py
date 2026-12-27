@@ -222,7 +222,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
     if san_turns:
         import san_game
         panel_labels.update(san_game.EXTRA_PANELS)
-        analysis_states.update(san_game.states(filter_pinned))
+        analysis_states.update(san_game.states(filter_pinned, history=history))
         san_definitions = san_game.definitions(filter_pinned, san_turns if history else 0)
         cmap = text_cmap if text_cmap is not None else {code: name_for(chr(code)) for code in range(32, 127)}
         extra_spaces = tuple(dict.fromkeys(glyph for code, glyph in cmap.items() if code > 127 and chr(code).isspace()))
@@ -235,13 +235,16 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         san_program = san_game.program(san_turns, filter_pinned, history=history)
     paint_queue = "[@Queue @SANQueues]" if san_turns else "@Queue"
     hints_defs, hints_parse, hints_checks, hints_show, hints_positions = [], [], [], [], []
+    ep_query_program = []
     if hints:
+        import chess_ep_query
         import chess_legal
         import chess_turn
         panel_labels.update(chess_legal.VIEW_LABELS | chess_turn.display.VIEW_LABELS)
         analysis_states.update(chess_legal.states() | chess_turn.states())
-        hints_defs = chess_legal.definitions() + chess_turn.definitions(panel_labels)
+        hints_defs = chess_ep_query.definitions() + chess_legal.definitions() + chess_turn.definitions(panel_labels)
         hints_parse = chess_legal.parse() + chess_turn.parse()
+        ep_query_program = chess_ep_query.program()
         hints_checks = chess_turn.checks.program()
         panels = [*panel_labels, *["flip" + key for key in panel_labels]]
         hints_show = chess_legal.finish(panels, history) + chess_turn.finish(panels, history)
@@ -249,7 +252,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
     flip_panels = ["flip" + key for key in panel_labels]
     gdef = [
         "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks @LastMoveMarks" if history else "")
-        + (" @HintMarks @TurnMarks" if hints else "") + "];",
+        + (" @HintMarks @TurnMarks @EpQueryMarks" if hints else "") + "];",
         "table GDEF { GlyphClassDef , , @CellMarks, ; } GDEF;",
     ]
     cursor, positions = [], []
@@ -289,6 +292,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         *named_lookup("paintBoard", [f"    sub panel {overlay} {paint_queue};"], extension=False),
         *san_program,
         *hints_parse,
+        *ep_query_program,
         *diagnostics_program,
         *hints_checks,
         *named_lookup("flipHeader", [
@@ -350,7 +354,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.260" if history else "1.000"
+    version = "1.270" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -361,7 +365,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
         import san_game
         import chess_type
         panel_labels.update(san_game.EXTRA_PANELS)
-        analysis_states.update(san_game.states(filter_pinned))
+        analysis_states.update(san_game.states(filter_pinned, history=history))
         license_fields = chess_type.license_name_fields()
         descriptions = san_game.glyphs_with_text()
         for name in dict.fromkeys(san_game.glyph_names(history)):
@@ -383,11 +387,12 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
         for name, outline, advance in chess_last_move.glyphs():
             add_glyph(name, outline, advance)
         if diagnose:
+            import chess_ep_query
             import chess_legal
             import chess_turn
             panel_labels.update(chess_legal.VIEW_LABELS | chess_turn.display.VIEW_LABELS)
             analysis_states.update(chess_legal.states() | chess_turn.states())
-            for name, outline, advance in (*chess_legal.glyphs(), *chess_turn.glyphs()):
+            for name, outline, advance in (*chess_ep_query.glyphs(), *chess_legal.glyphs(), *chess_turn.glyphs()):
                 add_glyph(name, outline, advance)
     if not history:
         for code, name in cmap.items():
@@ -464,6 +469,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
                         "To paste numbered movetext, use pgn, flippgn, bothpgn, splitpgn or centerpgn after the backslash. "
                         "OpenType Stylistic Set 1 reverses the selected single-board orientation. "
                         "The board highlights the origin and destination of the last played move. "
+                        "Chess accepts standard algebraic notation for en passant and castling. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
                         "Type a listed move after the question mark and add a separator to play it. "

@@ -1,6 +1,7 @@
 """Compile ordinary SAN move geometry into reusable GSUB lookups."""
 
 from board_geom import KNIGHT, LINES, PIECES, SIDE, SLOTS, at, board_class, group, name, named_lookup, rule, shifted, single_lookup
+import san_ep
 
 MOVERS = PIECES[1:]
 TARGETS = ".PNBRQpnbrq"
@@ -65,6 +66,11 @@ def _knight_rules():
 def definitions(board_marks=False):
     """Return declarations for glyph classes and nested geometry lookups."""
     usual_ranks = range(SIDE, SLOTS - SIDE)
+    white_captures = [name("sanTarget", i, p) for i in usual_ranks for p in "pnbrq"]
+    black_captures = [name("sanTarget", i, p) for i in usual_ranks for p in "PNBRQ"]
+    if board_marks:
+        white_captures.extend(san_ep.target_glyphs(white=True))
+        black_captures.extend(san_ep.target_glyphs(white=False))
     result = [
         _class("Candidates", board_class(("sanTry",), MOVERS)),
         _class("Matching", board_class(("sanYes",), MOVERS)),
@@ -79,8 +85,8 @@ def definitions(board_marks=False):
         _class("BlackHome", _square_class("sanTry", range(SLOTS - 2 * SIDE, SLOTS - SIDE), "p")),
         _class("WhiteQuiet", _square_class("sanTarget", usual_ranks, ".")),
         _class("BlackQuiet", _square_class("sanTarget", usual_ranks, ".")),
-        _class("WhiteCapture", _square_class("sanTarget", usual_ranks, "pnbrq")),
-        _class("BlackCapture", _square_class("sanTarget", usual_ranks, "PNBRQ")),
+        _class("WhiteCapture", group(white_captures)),
+        _class("BlackCapture", group(black_captures)),
         single_lookup("sanPathMark", "@sanPathCandidates", "@sanPathMatching"),
     ]
     for line, squares in LINES.items():

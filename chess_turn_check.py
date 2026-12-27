@@ -1,6 +1,7 @@
 """Annotate shortlisted moves that give check using reversible board probes."""
 
 from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup, single_lookup
+import chess_ep_query as en_passant
 import chess_mate_probe as mate
 import chess_turn_display as display
 
@@ -20,7 +21,7 @@ def definitions():
         f"@TurnCheckDestinations = {group(TRIAL_TO)};",
         f"@TurnCheckBackups = {group(BACKUPS)};",
         "@TurnCheckMarks = [@TurnCheckOrigins @TurnCheckDestinations @TurnCheckBackups];",
-        "@TurnCheckFocus = [@TurnProbeOrdinals @TurnMoveFromCodes @TurnMoveToCodes];",
+        "@TurnCheckFocus = [@TurnProbeOrdinals @TurnMoveFromCodes @TurnMoveToCodes @EpQueryPending];",
         "@TurnCheckNotice = [@SanSafetyBadWatch @TurnCheckDestinations];",
         "@TurnCheckRollback = [@SANBase @TurnCheckBackups];",
         "@TurnCheckPair = [@SANLifted @SANLanding];",
@@ -35,8 +36,14 @@ def definitions():
     ]
     dispatch = []
     for i in range(SLOTS):
-        result.append(f"@TurnCheckSquare{i:02} = [@Sq{i:02} {TRIAL_FROM[i]} {TRIAL_TO[i]}];")
         entries = []
+        ep_filter = ""
+        if i in en_passant.VICTIMS:
+            tag = en_passant.focused(i)
+            ep_filter = f" {tag}"
+            pawn = name("tile", i, en_passant.VICTIMS[i])
+            entries.append(f"    sub {tag} {pawn}' lookup epQueryVacateVictim;")
+        result.append(f"@TurnCheckSquare{i:02} = [@Sq{i:02} {TRIAL_FROM[i]} {TRIAL_TO[i]}{ep_filter}];")
         for tag, lookup, symbols in (
             (TRIAL_FROM[i], "turnCheckLift", PIECES[1:]),
             (TRIAL_TO[i], "turnCheckLand", VICTIMS),
@@ -101,15 +108,19 @@ def program():
     for i, ordinal in enumerate(display.PROBE_ORDINALS):
         stages = (
             ("Rank", [f"    sub @TurnRankPositions' lookup turnRankActivate {ordinal};"], "UseMarkFilteringSet @TurnRankFocus"),
-            ("Focus", [f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
-                       "@TurnMoveToCodes' lookup turnCheckFocusTo;"], "UseMarkFilteringSet @TurnCheckFocus"),
+            ("Focus", [
+                f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
+                "@TurnMoveToCodes' lookup turnCheckFocusTo @EpQueryPending' lookup epQueryFocusVictim;",
+                f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
+                "@TurnMoveToCodes' lookup turnCheckFocusTo;",
+            ], "UseMarkFilteringSet @TurnCheckFocus"),
             ("Select", ["    sub @SANBase' lookup turnCheckChooseSquares;"], "0"),
             ("Place", ["    sub @SANLanding' lookup turnCheckPlacePiece;"], "0"),
             ("Watch", ["    sub @SANBothKings' lookup turnCheckWatchOpponent;"], "0"),
             ("Safety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
             *mate.stages(),
             ("Annotate", ["    sub @TurnCheckDestinations' lookup turnCheckShowPlus;"], "0"),
-            ("Material", ["    sub @TurnRankTrial' lookup turnRankReadVictim;"], "0"),
+            ("Material", ["    sub @TurnRankTrial' lookup turnRankReadEpVictim lookup turnRankReadVictim;"], "0"),
             ("ResetWatch", ["    sub [@SanSafetyWatch @SanSafetyBadWatch]' lookup sanSharedRestore;"], "0"),
             ("WatchMover", ["    sub @SANBase' lookup turnCheckWatchMover;"], "0"),
             ("MoverSafety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
@@ -118,7 +129,9 @@ def program():
             ("ResetMover", ["    sub [@SANKWhite @SANKBlack @SANBadKing]' lookup sanSharedRestore;"], "0"),
             ("Remove", ["    sub @SANBase' lookup turnCheckReplaceOccupant;"], "0"),
             ("Restore", ["    sub @TurnCheckMarks' lookup turnCheckRestoreOccupant;",
-                         "    sub @SANScratch' lookup sanSharedRestore;"], "0"),
+                         "    sub @SANScratch' lookup sanSharedRestore;",
+                         "    sub @EpQueryVacancies' lookup epQueryRestoreVictim @EpQueryBackups;",
+                         "    sub @EpQueryFocused' lookup epQueryClearFocus;"], "0"),
         )
         for stage, rules, flag in stages:
             result += named_lookup(f"turnCheck{stage}{i:02}", rules, lookup_flag=flag, extension=False)

@@ -5,6 +5,7 @@ from pathops import Path
 from board_defense import PIN_STATES
 from board_geom import SLOTS, at, group, name, named_lookup, neighbors, single_lookup
 from chess_type import text_width, write_text
+import chess_ep_query as en_passant
 import chess_mate_probe as mate
 import chess_turn_check as checks
 import chess_turn_display as display
@@ -79,6 +80,7 @@ def definitions(panels):
         *forcing.definitions(geometry.TARGET, geometry.VICTIM),
         *notation.definitions(),
         _class("TurnQueries", QUERY_TYPES),
+        *en_passant.turn_definitions(panels),
         _class("TurnKingFrom", KING_SOURCE),
         _class("TurnKingCapture", KING_CAPTURE),
         _class("TurnKingQuiet", KING_QUIET),
@@ -189,6 +191,7 @@ def before_restore():
         *threat.program(geometry.TARGET, geometry.RISKY_TARGET),
         *geometry.program(),
         *forcing.remove_duplicate_records(),
+        *en_passant.turn_choices(),
         *display.numbering(),
         *notation.program(),
         *geometry.restore(),

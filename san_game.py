@@ -2,6 +2,7 @@
 
 from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup, single_lookup
 import chess_castle
+import san_ep
 import san_lex
 import san_path
 import san_pins
@@ -52,8 +53,12 @@ def glyphs_with_text():
     return entries
 
 
-def states(filter_pinned=True):
-    return san_path.states() | san_safety.states() | (san_pins.states() if filter_pinned else {})
+def states(filter_pinned=True, history=False):
+    return (
+        san_path.states() | san_safety.states()
+        | (san_pins.states() if filter_pinned else {})
+        | (san_ep.states() if history else {})
+    )
 
 
 def _declare(label, glyphs):
@@ -120,31 +125,35 @@ def _select():
 
 
 def definitions(filter_pinned=True, history_turns=0):
+    history = bool(history_turns)
     history_definitions = []
-    if history_turns:
+    if history:
         import chess_history
         import chess_last_move
-        history_definitions = (chess_history.definitions(history_turns) +
-                               chess_last_move.game_definitions(chess_castle.CASTLES))
+        history_definitions = (
+            chess_history.definitions(history_turns)
+            + chess_last_move.game_definitions(chess_castle.CASTLES)
+            + san_ep.definitions()
+        )
     return [
         *san_lex.definitions(),
         *_simple_declarations(),
         _declare("SANScratch", [name(state, slot, value)
-                                for state, symbols in states(filter_pinned).items()
+                                for state, symbols in states(filter_pinned, history=history).items()
                                 for slot in range(SLOTS) for value in symbols]),
-        *san_path.definitions(board_marks=bool(history_turns)),
-        *(san_pins.definitions() if filter_pinned else []),
-        *san_safety.definitions(board_marks=bool(history_turns)),
+        *san_path.definitions(board_marks=history),
+        *(san_pins.definitions(history=history) if filter_pinned else []),
+        *san_safety.definitions(board_marks=history),
         "@SANSafetyInput = [@SanSafetyKingWhite @SanSafetyKingBlack];",
         *named_lookup("sanSharedGeometry", san_path.dispatch(), extension=False),
         *named_lookup("sanSharedSafety", san_safety.dispatch(), extension=False),
         *named_lookup("sanSharedDestination", _commit(),
                       lookup_flag="UseMarkFilteringSet @SANPair", extension=False),
-        *named_lookup("sanSharedRestore", _restore(filter_pinned), extension=False),
+        *named_lookup("sanSharedRestore", _restore(filter_pinned, history=history), extension=False),
         *history_definitions,
-        *(chess_castle.definitions() if history_turns else []),
+        *(chess_castle.definitions() if history else []),
         *named_lookup("sanSelectSquares", _select(),
-                      lookup_flag="UseMarkFilteringSet @Board" if history_turns else "0"),
+                      lookup_flag="UseMarkFilteringSet @Board" if history else "0"),
     ]
 
 
@@ -235,7 +244,10 @@ def _commit():
 def _track_ep():
     for file in range(8):
         for side, src, dst, pawn in (("W", 8 + file, 24 + file, "P"), ("B", 48 + file, 32 + file, "p")):
-            yield f"    sub {name('sanLift', src, pawn)} {name('sanPut', dst, '.')} sanCommit{side}' by sanCommit{side}EP;"
+            source = name("sanLift", src, pawn)
+            target = name("sanPut", dst, ".")
+            first, second = (source, target) if src < dst else (target, source)
+            yield f"    sub {first} {second} sanCommit{side}' by sanCommit{side}EP;"
 
 
 def _clear():
@@ -243,8 +255,8 @@ def _clear():
     return f"    sub @SANLifted' @SANCommit by {empty};"
 
 
-def _restore(filter_pinned):
-    for state, symbols in states(filter_pinned).items():
+def _restore(filter_pinned, history=False):
+    for state, symbols in states(filter_pinned, history=history).items():
         yield f"    sub {board_class((state,), symbols)} by {board_class(('tile',), symbols)};"
 
 
@@ -255,7 +267,7 @@ def _committed_selection():
     squares = " ".join(
         f"@Sq{slot:02}' " +
         ("lookup castleMark " if slot in castle_origins else "") +
-        "lookup sanSelectSquares"
+        "lookup sanSelectSquares " + san_ep.selection_lookup(slot)
         for slot in range(SLOTS)
     )
     # The queue and notation are lookahead, so the matched input remains
@@ -292,6 +304,8 @@ def program(turn_count, filter_pinned=True, history=False):
             "    sub @SANLifted @SANBlackQueue' by sanTrialB;",
         ], "UseMarkFilteringSet @SANLifted")
         rules += run("Arrange", _arrange(), "UseMarkFilteringSet @SANPair")
+        if history:
+            rules += run("EnPassant", ["    sub @SANEpTrialStarts' lookup sanEpPrepare;"])
         watch = []
         for side, friendly, enemy, king in (("W", "White", "Black", "K"), ("B", "Black", "White", "k")):
             watched = board_class(("sanWatch",), king)
@@ -317,6 +331,7 @@ def program(turn_count, filter_pinned=True, history=False):
             rules += run("Destination", [
                 "    sub @LastMoveActive' lookup lastMoveRemovePrevious;",
                 "    sub @SANCombinedLanding' lookup lastMoveRecordDestination lookup sanSharedDestination;",
+                "    sub @SANEpVictims' lookup sanEpRemove;",
             ])
             rules += run("ClearOrigin", ["    sub @SANLifted' lookup lastMoveClearOrigin @SANCommit;"],
                          "UseMarkFilteringSet @SANLifted")

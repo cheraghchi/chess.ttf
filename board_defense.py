@@ -151,8 +151,13 @@ def by_line(name, rules, board_marks=False):
 
 def program(history=False, hints=False):
     if hints:
+        import chess_ep_query
         import chess_legal
         import chess_turn
+        en_passant_reply = chess_ep_query.check_reply()
+    else:
+        en_passant_reply = named_lookup("checkEnPassantReview", ep_review_rules(),
+                                        lookup_flag="UseMarkFilteringSet @Board" if history else "0")
     restore = []
     for state, symbols in (("active", "Kk"), ("checker", "PNBRQKpnbrqk"),
                            ("block", "."), ("blockBlack", "."), *((state, DEFENDERS) for state in PIN_STATES),
@@ -164,10 +169,10 @@ def program(history=False, hints=False):
         *by_line("findOrdinaryReplies", reply_rules(), board_marks=hints),
         *named_lookup("hasOrdinaryReply", ["    sub panelSingle' @ReplySquares by panelCheck;"],
                       lookup_flag="UseMarkFilteringSet @ReplySquares", extension=False),
-        *named_lookup("checkEnPassantReview", ep_review_rules(),
-                      lookup_flag="UseMarkFilteringSet @Board" if history else "0"),
+        *en_passant_reply,
         *named_lookup("declareMate", ["    sub [panelSingle panelDouble] by panelMate;"], extension=False),
         *(chess_turn.before_restore() if hints else []),
         *(chess_legal.before_restore() if hints else []),
+        *(chess_ep_query.clear_choices() if hints else []),
         *named_lookup("restoreAnalyzedBoard", restore, extension=False),
     ]

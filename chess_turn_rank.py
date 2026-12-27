@@ -62,6 +62,7 @@ def definitions(panels):
         "@TurnRankMarks = [@TurnRankPositions @TurnRankTrial @TurnRankScores @TurnRankAnchors turnRankPicked];",
         "@TurnRankFocus = [@TurnRankPositions @TurnProbeOrdinals];",
         "@TurnRankMaterial = [@TurnRankTrial @TurnCheckBackups];",
+        "@TurnRankEpMaterial = [@TurnRankTrial @EpQueryBackups];",
         "@TurnRankRisk = [@TurnRankTrial @SANBadKing];",
         *(_class(f"TurnRankBucket{i:02}", (OPEN, BUCKETS[i])) for i in range(len(BUCKETS))),
         single_lookup("turnRankClose", OPEN, CLOSED),
@@ -69,6 +70,9 @@ def definitions(panels):
         single_lookup("turnRankActivate", "@TurnRankPositions", group(PROBE[position, 0] for position in POSITIONS)),
         *[single_lookup(f"turnRankCount{value}", group(PROBE[position, 0] for position in POSITIONS),
                         group(PROBE[position, value] for position in POSITIONS)) for value, _ in PIECE_VALUES],
+        *named_lookup("turnRankReadEpVictim", [
+            "    sub @TurnRankTrial' lookup turnRankCount1 @EpQueryBackups;",
+        ], lookup_flag="UseMarkFilteringSet @TurnRankEpMaterial", extension=False),
         *named_lookup("turnRankReadVictim", [
             rule for value, pieces in PIECE_VALUES
             for keep in (group(name("turnCheckBackup", i, piece) for i in range(SLOTS) for piece in pieces),)

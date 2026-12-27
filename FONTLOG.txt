@@ -18,6 +18,9 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.270 · Play and validate en passant, including eligibility and king safety.
+        Include legal en passant captures in move queries and mate detection.
+
 1.260 · Highlight both squares of the last played move. Give the
         shortlist checking candidates, mate-in-one verification, and
         better choices when a piece could be captured.

@@ -1,9 +1,10 @@
-"""Display ordinary legal destinations for the selected coordinate in Chess."""
+"""Display legal destinations for the selected coordinate in Chess."""
 
 from pathops import Path
 
 from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup, single_lookup
 from chess_type import text_width, write_text
+import chess_ep_query as en_passant
 import chess_legal_display as display
 import chess_legal_geom as geometry
 from san_lex import scoped_glyph
@@ -141,6 +142,12 @@ def before_restore():
         *named_lookup("hintRejectCheck", reject, lookup_flag="UseMarkFilteringSet @Board"),
         *named_lookup("hintEmitCoordinates", emit, extension=False),
         *named_lookup("hintRestoreOrigin", reset, extension=False),
+        *named_lookup("hintEmitEnPassant", [
+            f"    sub {choice.mark}' {between}@Queue {group(_query(state, choice.source) for state in QUERY_TYPES[:3])} "
+            f"by {display.CODES[choice.target]};"
+            for choice in en_passant.CHOICES
+            for between in ("", "@EpQueryChoices ")
+        ], lookup_flag="UseMarkFilteringSet @EpQueryChoices", extension=False),
     ]
 
 

@@ -18,6 +18,7 @@ from board_geom import (
     rule,
     shifted,
 )
+import san_ep
 
 
 def states():
@@ -47,10 +48,14 @@ def _watched_at(square, side):
     ])
 
 
-def _declarations():
+def _declarations(board_marks):
+    clear = [name("tile", i, ".") for i in range(SLOTS)]
+    clear.extend(name("sanLift", i, p) for i in range(SLOTS) for p in PIECES[1:])
+    if board_marks:
+        clear.extend(san_ep.safety_vacancies())
     result = [
-        # In the speculative view the move's origin counts as a vacancy.
-        f"@SanSafetyClear = {group([name('tile', i, '.') for i in range(SLOTS)] + [name('sanLift', i, p) for i in range(SLOTS) for p in PIECES[1:]])};",
+        # During the trial, the moving piece and any en passant victim have left their squares.
+        f"@SanSafetyClear = {group(clear)};",
         f"@SanSafetyWatch = {board_class(('sanWatch',), 'Kk')};",
         f"@SanSafetyBadWatch = {board_class(('sanBadWatch',), 'Kk')};",
     ]
@@ -110,7 +115,7 @@ def _knight_patterns():
 def definitions(board_marks=False):
     """Declare the geometry once for reuse by each ordinary-move stage."""
     result = [
-        *_declarations(),
+        *_declarations(board_marks),
         *named_lookup(
             "sanFlagUnsafe",
             [
