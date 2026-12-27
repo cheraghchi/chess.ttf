@@ -32,6 +32,7 @@ PROMOTIONS = tuple(promotion_coordinate(square, piece)
 NOTES = ("sanNotePlus", "sanNoteMate")
 CASTLE_ENDS = ("score.coordCastleK", "score.coordCastleQ")
 MATE_RESULTS = {"White": "1–0  White wins", "Black": "0–1  Black wins"}
+RESULTS = {**MATE_RESULTS, "Draw": "½–½  Draw"}
 CELL = 74
 PAGE_PLIES = 24
 
@@ -153,11 +154,11 @@ def glyphs(count):
         yield name, _draw_mono(fallback_text(token).rstrip()), 0
     for item, symbol in zip(NOTES, ("+", "#")):
         yield _log(item), _draw_mono(symbol), 0
-    for winner, result in MATE_RESULTS.items():
+    for outcome, result in RESULTS.items():
         for prefix, split in (("score", False), ("splitScore", True)):
             footer = Path()
             _write_footer(footer, result, split)
-            yield f"{prefix}GameOver{winner}", footer, 0
+            yield f"{prefix}GameOver{outcome}", footer, 0
     for ply in range(count + 1):
         yield f"scoreCursor{ply:02}", *_cursor(ply, count)
         yield f"splitScoreCursor{ply:02}", *_cursor(ply, count, split=True)
@@ -167,7 +168,7 @@ def definitions(count):
     headers = [name for ply in range(count) for name in _headers(ply)]
     pages = [f"scorePage{i:02}" for i in _pages(count)]
     footers = [*(f"scoreCursor{i:02}" for i in range(count + 1)),
-               *(f"scoreGameOver{winner}" for winner in MATE_RESULTS)]
+               *(f"scoreGameOver{outcome}" for outcome in RESULTS)]
     result = [
         _class("ScoreAnchors", ["scoreOpened", *headers]),
         *(_class(f"ScoreAccepted{suffix}", [_header(ply, suffix) for ply in range(count)])
@@ -268,7 +269,8 @@ def finish_move(ply):
                 "    sub scorePageBreak by panel;",
             ], extension=False),
         ]
-    lines = []
+    # The promotion suffix has already been computed on the committed board.
+    lines = ["    sub [@SanSafetyWatch @SanSafetyBadWatch]' lookup sanSharedRestore;"]
     for suffix in SIDES:
         # A previous header is followed by logged fields, so only the fresh
         # header matches raw SAN. Share this lookup across all ply indices.
@@ -283,7 +285,7 @@ def finish_move(ply):
     return rules + named_lookup(f"scoreWrite{ply:02}", lines, extension=False)
 
 
-def final_cursor(count, panels):
+def final_cursor(count, panels, drawn_panels=()):
     rules = [f"    sub @ScoreHeader{ply:02} @Queue' by scoreCursor{ply + 1:02};"
              for ply in range(count)]
     rules.append(f"    sub scoreOpened {group(panels)} @Queue' by scoreCursor00;")
@@ -299,6 +301,10 @@ def final_cursor(count, panels):
             ("flip", "panel", "panelLimit"), ("flip", "panelCheck", "panelCheckLimit"),
         )
     ]
+    draw_result = []
+    if drawn_panels:
+        draw_labels = group([*drawn_panels, *("flip" + panel for panel in drawn_panels)])
+        draw_result.append(f"    sub {draw_labels} @Queue' by scoreGameOverDraw;")
     return [
         *named_lookup("scoreMoveLimit", reached_limit,
                       lookup_flag="UseMarkFilteringSet @ScoreAnchors", extension=False),
@@ -307,6 +313,7 @@ def final_cursor(count, panels):
         *named_lookup("scoreEndOfGame", [
             "    sub [panelMate flippanelMate] @BlackQueue' by scoreGameOverWhite;",
             "    sub [panelMate flippanelMate] @WhiteQueue' by scoreGameOverBlack;",
+            *draw_result,
         ], lookup_flag="IgnoreMarks", extension=False),
         *named_lookup("scoreMateNotation", [
             f"    sub @ScoreEnd {_log('sanNotePlus')}' @ScorePages @ScoreMateResults by {_log('sanNoteMate')};",

@@ -72,7 +72,8 @@ def _declare(label, glyphs):
 def _promotion_declarations():
     choices = [san_lex.promotion_coordinate(i, piece)
                for i in range(SLOTS) for piece in san_lex.PROMOTION_PIECES]
-    yield _declare("SANMoveCoordinates", ["@SANCoordinates", *choices])
+    yield _declare("SANPromotionCoordinates", choices)
+    yield "@SANMoveCoordinates = [@SANCoordinates @SANPromotionCoordinates];"
     for side, rank in PROMOTION_RANKS.items():
         squares = range(rank * 8, (rank + 1) * 8)
         ordinary = [f"sanCoord{i:02}" for i in range(SLOTS) if i not in squares]
@@ -83,6 +84,41 @@ def _promotion_declarations():
         yield _declare("SANPromotionPut" + side, [name("sanPut", i, p) for i in squares for p in PIECES])
         for piece in san_lex.PROMOTION_PIECES:
             yield _declare("SANPromotion" + side + piece, [san_lex.promotion_coordinate(i, piece) for i in squares])
+
+
+def _promotion_notation():
+    """Probe the enemy king on the committed board before scoring a promotion."""
+    watch = []
+    probes = []
+    for turn, mover, enemy, king in (("W", "White", "Black", "k"), ("B", "Black", "White", "K")):
+        mark = "sanWatchPromotion" + enemy
+        watch.append(single_lookup(mark, f"@SAN{enemy}King", board_class(("sanWatch",), king)))
+        for after in (f"@SAN{mover}King ", ""):
+            probes.append(f"    sub @SAN{enemy}King' lookup {mark} lookup sanSharedSafety "
+                          f"{after}sanCommit{turn} @SANAnyKind @SANQualifiers @SANPromotionCoordinates;")
+    stem = "@SANCommit @SANAnyKind @SANQualifiers"
+    promotion = "@SANPromotionCoordinates"
+    checked = "@SanSafetyBadWatch"
+    return [
+        *watch,
+        *named_lookup("sanPromotionKingSafety", probes,
+                      lookup_flag="UseMarkFilteringSet @SANBothKings", extension=False),
+        single_lookup("sanPromotionKeepCheck", "@SANAnnotations", "sanNotePlus"),
+        single_lookup("sanPromotionRemoveNote", "@SANAnnotations", "NULL"),
+        *named_lookup("sanPromotionInsertCheck", [
+            f"    sub {coord} by {coord} sanNotePlus;"
+            for rank in PROMOTION_RANKS.values()
+            for i in range(rank * 8, (rank + 1) * 8)
+            for piece in san_lex.PROMOTION_PIECES
+            for coord in (san_lex.promotion_coordinate(i, piece),)
+        ], extension=False),
+        *named_lookup("sanPromotionNormalizeNote", [
+            f"    sub {checked} {stem} {promotion} @SANAnnotations' lookup sanPromotionKeepCheck;",
+            f"    sub {stem} {promotion} @SANAnnotations' lookup sanPromotionRemoveNote;",
+            f"    ignore sub {stem} {promotion}' @SANAnnotations;",
+            f"    sub {checked} {stem} {promotion}' lookup sanPromotionInsertCheck;",
+        ], lookup_flag="UseMarkFilteringSet @SanSafetyBadWatch", extension=False),
+    ]
 
 
 def _simple_declarations(history=False):
@@ -178,7 +214,8 @@ def definitions(filter_pinned=True, history_turns=0):
                       lookup_flag="UseMarkFilteringSet @SANPair", extension=False),
         *named_lookup("sanSharedRestore", _restore(filter_pinned, history=history), extension=False),
         *history_definitions,
-        *(chess_castle.definitions() if history else []),
+        *(_promotion_notation() if history else []),
+        *(chess_castle.definitions(track_repetition=True) if history else []),
         *named_lookup("sanSelectSquares", _select(history=history),
                       lookup_flag="UseMarkFilteringSet @Board" if history else "0"),
     ]
@@ -334,10 +371,14 @@ def _committed_selection():
     ]
 
 
-def program(turn_count, filter_pinned=True, history=False):
+def program(turn_count, filter_pinned=True, history=False, draw_material=False):
+    if draw_material:
+        import chess_draw
     if history:
+        import chess_draw_clock
         import chess_history
-    rules = chess_castle.initialize() if history else []
+        import chess_repetition
+    rules = chess_castle.initialize() + chess_draw_clock.initialize() if history else []
     for turn in range(turn_count):
         def run(label, entries, flag="0"):
             return named_lookup(f"san{label}{turn:02}", entries, lookup_flag=flag, extension=False)
@@ -408,10 +449,22 @@ def program(turn_count, filter_pinned=True, history=False):
         ])
         if history:
             rules += run("Castling", [
-                "    sub @CastleMoveOrigins' lookup castlePlace;",
+                "    sub @CastleMoveOrigins' lookup castlePlace lookup sanPromotionKingSafety;",
                 "    sub @CastleRights' lookup castleReview;",
+                "    sub @SANBothKings' lookup sanPromotionKingSafety;",
             ])
+            rules += run("PromotionSAN", [
+                "    sub [@SANPromotionCoordinates @SANAnnotations]' lookup sanPromotionNormalizeNote;",
+            ])
+            rules += chess_draw_clock.update(turn)
+            rules += chess_repetition.record(turn)
+            if draw_material:
+                rules += chess_draw.replay_probe(turn)
             rules += chess_history.finish_move(turn)
+            rules += chess_draw_clock.stop(turn)
+            rules += chess_repetition.stop(turn)
+            if draw_material:
+                rules += chess_draw.replay_stop(turn)
             continue
         for name_, source, next_stage, token in (
             ("Kind", "sanCommit", "sanHalf", "@SANAnyKind"),
@@ -426,6 +479,9 @@ def program(turn_count, filter_pinned=True, history=False):
             rules += run("Consume" + name_, entries)
     if history:
         rules += chess_castle.clear()
+        rules += chess_draw_clock.restore_queues()
+    if draw_material:
+        rules += chess_draw.replay_cleanup()
     rules += named_lookup("sanReportRefusal", [
         "    sub panel' [sanIllegalW sanIllegalB] by panelIllegal;",
         "    sub panel' [sanAmbigW sanAmbigB] by panelAmbiguous;",
@@ -436,4 +492,6 @@ def program(turn_count, filter_pinned=True, history=False):
         "    sub [sanQueueB sanIllegalB sanAmbigB] by queueB;",
         "    sub [sanQueueWEP sanQueueBEP] by [queueWEP queueBEP];",
     ], extension=False)
+    if history:
+        rules += chess_repetition.clear_stopped()
     return rules

@@ -91,7 +91,8 @@ def definitions(panels, count):
         ]
     # The center panel advances only to the shared table's anchor. Restore the
     # full inline width just after the score and before any editable tail.
-    footers = [f"scoreCursor{i:02}" for i in range(count + 1)] + ["scoreGameOverWhite", "scoreGameOverBlack"]
+    footers = [f"scoreCursor{i:02}" for i in range(count + 1)]
+    footers += ["scoreGameOverWhite", "scoreGameOverBlack", "scoreGameOverDraw"]
     return definitions + [
         _class("CenterScoreFooters", footers),
         *named_lookup("appendCenterScorePad", [

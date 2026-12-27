@@ -60,7 +60,6 @@ def definitions(panels):
     # Ranking happens after the explicit flip has selected its panel.
     anchors = (*panels, *("flip" + panel for panel in panels))
     result = [
-        _class("TurnRankPanels", anchors),
         _class("TurnRankPositions", POSITION),
         _class("TurnRankTrial", PROBE.values()),
         _class("TurnRankScores", BUCKETS),
@@ -124,11 +123,11 @@ def _pick_definitions():
     return result
 
 
-def program():
+def program(panels):
     """Give one display slot to the strongest remaining marked move."""
     result = [
         *named_lookup("turnRankStart", [
-            "    sub @TurnRankPanels' lookup turnRankInsertAnchor @TurnRankScores;",
+            f"    sub {group(panels)}' lookup turnRankInsertAnchor @TurnRankScores;",
         ], lookup_flag="UseMarkFilteringSet @TurnRankScores", extension=False),
     ]
     picks = " ".join(f"lookup turnRankPickScore{priority:02}"

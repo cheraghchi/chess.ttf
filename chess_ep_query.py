@@ -121,7 +121,9 @@ def _select(choice):
 
 
 def program():
-    result = []
+    from chess_draw import recover_en_passant
+
+    result = recover_en_passant()
     watch = []
     for side, friend, enemy, king in (("W", "White", "Black", "K"), ("B", "Black", "White", "k")):
         watched = board_class(("sanWatch",), king)

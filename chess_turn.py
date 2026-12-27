@@ -211,7 +211,7 @@ def finish(panels, history):
     flipped = group(panel for panel in valid if panel.startswith("flip"))
     visible = "[panelHintsTurn flippanelHintsTurn panelHintsTurnEmpty flippanelHintsTurnEmpty]"
     result = [
-        *rank.program(),
+        *rank.program(valid),
         *named_lookup("turnOpenPanel", [
             f"    sub {upright}' @Queue @TurnQueries by panelHintsTurn;",
             f"    sub {flipped}' @Queue @TurnQueries by flippanelHintsTurn;",

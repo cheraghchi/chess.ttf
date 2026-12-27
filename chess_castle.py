@@ -62,15 +62,21 @@ def _class(label, glyphs):
     return f"@{label} = {group(glyphs)};"
 
 
-def _rights_definitions():
+def _rights_definitions(track_repetition):
     homes = {castle.king: castle.king_piece for castle in CASTLES}
     homes.update({castle.rook: castle.rook_piece for castle in CASTLES})
     squares = sorted(homes)
     result = [_class("CastleHomes", [f"@Sq{i:02}" for i in squares])]
     for mask in range(15):
         changed = [(RIGHTS[old], RIGHTS[old & mask]) for old in range(16) if old & mask != old]
-        result.append(single_lookup(f"castleKeep{mask:02}", group(a for a, _ in changed),
-                                    "[" + " ".join(b for _, b in changed) + "]"))
+        lookup = f"castleKeep{mask:02}"
+        if track_repetition:
+            from chess_repetition import RIGHTS_LOST
+            result += named_lookup(lookup, [f"    sub {old} by {new} {RIGHTS_LOST};"
+                                            for old, new in changed], extension=False)
+        else:
+            result.append(single_lookup(lookup, group(a for a, _ in changed),
+                                        "[" + " ".join(b for _, b in changed) + "]"))
 
     def checks():
         for validity in product((False, True), repeat=len(squares)):
@@ -94,7 +100,7 @@ def _board_context(known, first, actions):
     )
 
 
-def definitions():
+def definitions(track_repetition=False):
     import chess_last_move
 
     watched = {}
@@ -155,7 +161,7 @@ def definitions():
         *named_lookup("castleMark", probes,
                       lookup_flag="UseMarkFilteringSet [@CastleBackRanks @CastleRights]", extension=False),
         *named_lookup("castlePlace", moves, lookup_flag="UseMarkFilteringSet @CastleBackRanks", extension=False),
-        *_rights_definitions(),
+        *_rights_definitions(track_repetition),
     ]
 
 

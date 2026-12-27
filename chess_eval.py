@@ -20,7 +20,13 @@ UNITS_PER_POINT = 4
 # unit each on top of their material value.
 EVAL_LIMIT = (39 + 8 * (PIECE_VALUES["Q"] - PIECE_VALUES["P"])) * UNITS_PER_POINT + 4
 BALANCES = range(-EVAL_LIMIT, EVAL_LIMIT + 1)
-RESULTS = (*BALANCES, "WhiteMate", "BlackMate")
+OUTCOMES = ("WhiteMate", "BlackMate", "Draw")
+RESULTS = (*BALANCES, *OUTCOMES)
+# Keep the full internal balance. Only the extreme labels share a drawing,
+# so that the font can retain its glyph names within the TrueType index limit.
+DISPLAY_LIMIT = 96 * UNITS_PER_POINT
+EXACT_RESULTS = (*range(-DISPLAY_LIMIT, DISPLAY_LIMIT + 1), *OUTCOMES)
+DRAWINGS = (*EXACT_RESULTS, "WhiteAhead", "BlackAhead")
 BAR_SCALE = 8 * UNITS_PER_POINT
 BAR_WIDTH = 67
 BAR_BORDER = 7
@@ -97,7 +103,13 @@ def _art(style, value):
     # The center view's later padding does not affect this origin.
     advance = view.advance if view else HISTORY_ADVANCE
     x = BOARD_X + BAR_HEIGHT + 30 - advance
-    if isinstance(value, str):
+    if value == "Draw":
+        white_fraction = 0.5
+        label = "Eval   Draw"
+    elif value in ("WhiteAhead", "BlackAhead"):
+        white_fraction = float(value == "WhiteAhead")
+        label = f"Eval   {DISPLAY_LIMIT // UNITS_PER_POINT}+ {value.removesuffix('Ahead')}"
+    elif isinstance(value, str):
         white_fraction = float(value == "WhiteMate")
         label = f"Eval   {value.removesuffix('Mate')} mate"
     else:
@@ -122,14 +134,14 @@ def glyphs():
     for result in RESULTS:
         yield _state(result), None, 0
     for style in STYLES:
-        for result in RESULTS:
+        for result in DRAWINGS:
             yield _drawing(style, result), _art(style, result), 0
 
 
 def definitions(panels):
     balances = [_state(points) for points in BALANCES]
     results = [_state(result) for result in RESULTS]
-    drawings = {style: [_drawing(style, result) for result in RESULTS] for style in STYLES}
+    drawings = {style: [_drawing(style, result) for result in DRAWINGS] for style in STYLES}
     game_panels = [panel for style in STYLES for panel in _panels(style, panels)]
     yields = [
         _class("EvalBalances", balances),
@@ -140,10 +152,17 @@ def definitions(panels):
             f"    sub {panel} by {panel} {_state(0)};" for panel in game_panels
         ], extension=False),
     ]
+    exact = group(_state(result) for result in EXACT_RESULTS)
+    white_ahead = group(_state(score) for score in range(DISPLAY_LIMIT + 1, EVAL_LIMIT + 1))
+    black_ahead = group(_state(score) for score in range(-EVAL_LIMIT, -DISPLAY_LIMIT))
     for style in STYLES:
         yields.extend((
             _class("EvalPanel" + style, _panels(style, panels)),
-            single_lookup("evalDraw" + style, "@EvalResults", group(drawings[style])),
+            *named_lookup("evalDraw" + style, [
+                f"    sub {exact} by {group(_drawing(style, result) for result in EXACT_RESULTS)};",
+                f"    sub {white_ahead} by {_drawing(style, 'WhiteAhead')};",
+                f"    sub {black_ahead} by {_drawing(style, 'BlackAhead')};",
+            ], extension=False),
         ))
     signed_values = dict.fromkeys(points for square in range(SLOTS) for points in _as_signed_pieces(square))
     for points in signed_values:
@@ -175,6 +194,9 @@ def program():
         f"    sub @EvalBalances' [scoreGameOver{winner} splitScoreGameOver{winner}] by {_state(winner + 'Mate')};"
         for winner in ("White", "Black")
     ], lookup_flag="UseMarkFilteringSet @EvalBalances", extension=False)
+    result += named_lookup("evalDrawGame", [
+        f"    sub @EvalBalances' [scoreGameOverDraw splitScoreGameOverDraw] by {_state('Draw')};",
+    ], lookup_flag="UseMarkFilteringSet @EvalBalances", extension=False)
     result += named_lookup("evalPlace", [
         f"    sub @EvalPanel{style} @EvalResults' lookup evalDraw{style};" for style in STYLES
     ], extension=False)
@@ -186,5 +208,5 @@ def flip_program():
     return named_lookup("evalFlip", [
         f"    sub {_drawing(style, value)} by {_drawing(other, value)};"
         for style, other in ((WHITE_BOTTOM, BLACK_BOTTOM), (BLACK_BOTTOM, WHITE_BOTTOM))
-        for value in RESULTS
+        for value in DRAWINGS
     ], extension=False)

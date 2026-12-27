@@ -151,6 +151,7 @@ def by_line(name, rules, board_marks=False):
 
 def program(history=False, hints=False):
     if hints:
+        import chess_draw
         import chess_ep_query
         import chess_legal
         import chess_turn
@@ -171,8 +172,10 @@ def program(history=False, hints=False):
                       lookup_flag="UseMarkFilteringSet @ReplySquares", extension=False),
         *en_passant_reply,
         *named_lookup("declareMate", ["    sub [panelSingle panelDouble] by panelMate;"], extension=False),
+        *(chess_draw.stalemate() if hints else []),
         *(chess_turn.before_restore() if hints else []),
         *(chess_legal.before_restore() if hints else []),
         *(chess_ep_query.clear_choices() if hints else []),
         *named_lookup("restoreAnalyzedBoard", restore, extension=False),
+        *(chess_draw.dead_position() if hints else []),
     ]

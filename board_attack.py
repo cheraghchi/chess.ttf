@@ -145,6 +145,7 @@ def program(hints=False):
         ),
     ]
     if hints:
+        import chess_draw
         import chess_legal
         import chess_turn
         rules += chess_legal.flag_king()
@@ -174,6 +175,7 @@ def program(hints=False):
             lookup_flag="UseMarkFilteringSet @AttackEitherFlight",
             extension=False,
         ),
+        *(chess_draw.prepare() if hints else []),
         *(chess_legal.retain_king_flights() if hints else []),
         *(chess_turn.retain_king_flights() if hints else []),
         *named_lookup(
@@ -207,6 +209,7 @@ def program(hints=False):
             lookup_flag="UseMarkFilteringSet @AttackCheckers",
             extension=False,
         ),
+        *(chess_draw.skip_check() if hints else []),
         *named_lookup("attackRestorePanel", ["    sub panelEscape by panel;"], extension=False),
     ]
     return rules
