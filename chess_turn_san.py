@@ -235,7 +235,7 @@ def definitions():
 def program():
     """Probe and restore one numbered record at a time."""
     result = []
-    for i, ordinal in enumerate(display.ORDINALS):
+    for i, ordinal in enumerate(display.PROBE_ORDINALS):
         def stage(label, rules, flag="0"):
             return named_lookup(f"turnSan{label}{i:02}", rules, lookup_flag=flag, extension=False)
 

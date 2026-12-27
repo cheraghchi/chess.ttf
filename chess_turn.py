@@ -8,6 +8,7 @@ from chess_type import text_width, write_text
 import chess_turn_check as checks
 import chess_turn_display as display
 import chess_turn_geom as geometry
+import chess_turn_rank as rank
 import chess_turn_san as notation
 from san_lex import scoped_glyph
 
@@ -38,6 +39,7 @@ def states():
 def glyphs():
     yield from display.glyphs()
     yield from checks.glyphs()
+    yield from rank.glyphs()
     yield from notation.glyphs()
     icon = Path()
     write_text(icon, "?", 0, 0, 230)
@@ -66,6 +68,7 @@ def definitions(panels):
         *display.definitions(panels),
         *geometry.definitions(),
         *checks.definitions(),
+        *rank.definitions(panels),
         *notation.definitions(),
         _class("TurnQueries", QUERY_TYPES),
         _class("TurnKingFrom", KING_SOURCE),
@@ -78,7 +81,7 @@ def definitions(panels):
         "@TurnKingChosen = [@TurnKingTake @TurnKingStep];",
         "@TurnKingPairParts = [@TurnKingFrom @TurnKingChosen];",
         _class("TurnKingPairs", KING_PAIRS.values()),
-        "@TurnMarks = [@TurnMoveMarks @TurnCheckMarks @TurnSanMarks @TurnKingFrom @TurnKingAllCaptures "
+        "@TurnMarks = [@TurnMoveMarks @TurnCheckMarks @TurnRankMarks @TurnSanMarks @TurnKingFrom @TurnKingAllCaptures "
         "@TurnKingAllQuiets @TurnKingPairs];",
         *named_lookup("turnSaveKing", save_king, extension=False),
         *named_lookup("turnSaveFlight", save_flight, extension=False),
@@ -135,7 +138,7 @@ def retain_king_flights():
         *named_lookup("turnPairKingSquares", pair_rules,
                       lookup_flag="UseMarkFilteringSet @TurnKingPairParts", extension=False),
         *named_lookup("turnShowKingMove", [
-            f"    sub {move} by {display.FROM[source]} {display.HEADS['K', capture]} {display.TO[target]};"
+            f"    sub {move} by {rank.POSITION[0]} {display.FROM[source]} {display.HEADS['K', capture]} {display.TO[target]};"
             for (source, target, capture), move in KING_PAIRS.items()
         ], extension=False),
         *named_lookup("turnClearKingScratch", [
@@ -184,6 +187,7 @@ def finish(panels, history):
     flipped = group(panel for panel in valid if panel.startswith("flip"))
     visible = "[panelHintsTurn flippanelHintsTurn panelHintsTurnEmpty flippanelHintsTurnEmpty]"
     result = [
+        *rank.program(),
         *named_lookup("turnOpenPanel", [
             f"    sub {upright}' @Queue @TurnQueries by panelHintsTurn;",
             f"    sub {flipped}' @Queue @TurnQueries by flippanelHintsTurn;",

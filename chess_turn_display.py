@@ -29,6 +29,7 @@ COORDINATES = tuple(file + rank for rank in RANKS for file in FILES)
 FROM = tuple(f"turnMoveFrom{i:02}" for i in range(SLOTS))
 TO = tuple(f"turnMoveTo{i:02}" for i in range(SLOTS))
 ORDINALS = tuple(f"turnMoveOrdinal{i:02}" for i in range(MAX_MOVES))
+PROBE_ORDINALS = tuple(f"turnProbeOrdinal{i:02}" for i in range(16))
 HEADS = {(piece, capture): f"turnMoveHead{piece}{'x' if capture else ''}"
          for capture in (False, True) for piece in PIECES}
 EXPLICIT_PAWN_CAPTURE = "turnMoveHeadExplicitPx"
@@ -67,6 +68,7 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
         _class("TurnMoveFromCodes", FROM),
         _class("TurnMoveToCodes", TO),
         _class("TurnMoveOrdinals", ORDINALS),
+        _class("TurnProbeOrdinals", PROBE_ORDINALS),
         _class("TurnMoveHeadCodes", HEAD_TEXT),
         _class("TurnMoveQuietHeads", (HEADS[piece, False] for piece in PIECES)),
         _class("TurnMoveCaptureHeads", (*(HEADS[piece, True] for piece in PIECES), EXPLICIT_PAWN_CAPTURE)),
@@ -74,14 +76,14 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
         _class("TurnMoveQualCodes", QUAL_TEXT),
         _class("TurnMoveNoteCodes", NOTE_TEXT),
         "@TurnMoveCodes = [@TurnMoveFromCodes @TurnMoveToCodes @TurnMoveHeadCodes @TurnMoveQualCodes @TurnMoveNoteCodes];",
-        "@TurnMoveStarts = [@TurnMoveFromCodes @TurnMoveOrdinals];",
+        "@TurnMoveStarts = [@TurnMoveFromCodes @TurnProbeOrdinals];",
         _class("TurnVisibleHeads", map(_label, HEAD_TEXT)),
         _class("TurnVisibleQuals", map(_label, QUAL_TEXT)),
         _class("TurnVisibleNotes", map(_label, NOTE_TEXT)),
         _class("TurnVisibleQuietEnds", QUIET_LABELS),
         _class("TurnVisibleCaptureEnds", CAPTURE_LABELS),
         "@TurnVisibleEnds = [@TurnVisibleQuietEnds @TurnVisibleCaptureEnds];",
-        "@TurnMoveMarks = [@TurnMoveCodes @TurnMoveOrdinals @TurnVisibleHeads @TurnVisibleQuals @TurnVisibleNotes @TurnVisibleEnds];",
+        "@TurnMoveMarks = [@TurnMoveCodes @TurnMoveOrdinals @TurnProbeOrdinals @TurnVisibleHeads @TurnVisibleQuals @TurnVisibleNotes @TurnVisibleEnds];",
         single_lookup("turnShowQuietEnd", "@TurnMoveToCodes", "@TurnVisibleQuietEnds"),
         single_lookup("turnShowCaptureEnd", "@TurnMoveToCodes", "@TurnVisibleCaptureEnds"),
         single_lookup("turnShowHead", "@TurnMoveHeadCodes", "@TurnVisibleHeads"),
@@ -92,7 +94,7 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
         for width in sorted(set(map(len, texts.values()))):
             result.append(_class(f"TurnVisible{category}{width}",
                                  (_label(raw) for raw, text in texts.items() if len(text) == width)))
-    for i, ordinal in enumerate(ORDINALS):
+    for i, ordinal in enumerate(PROBE_ORDINALS):
         result += named_lookup(f"turnMoveAssign{i:02}", [
             f"    sub {code} by {ordinal} {code};" for code in FROM
         ], extension=False)
@@ -110,7 +112,7 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
 
 def numbering():
     """Add the slot marker and preserve the source record for SAN analysis."""
-    anchors = ("@TurnMoveAnchorPanels", *(f"{ordinal} @TurnMoveFromCodes" for ordinal in ORDINALS[:-1]))
+    anchors = ("@TurnMoveAnchorPanels", *(f"{ordinal} @TurnMoveFromCodes" for ordinal in PROBE_ORDINALS[:-1]))
     return named_lookup("turnMoveNumber", [
         f"    sub {anchor} @TurnMoveFromCodes' lookup turnMoveAssign{i:02};"
         for i, anchor in enumerate(anchors)
@@ -167,7 +169,7 @@ def positioning():
 
 def glyphs():
     """Yield the input record and vector notation marks with zero advance."""
-    yield from ((glyph, None, 0) for glyph in (*FROM, *TO, *ORDINALS, *HEAD_TEXT, *QUAL_TEXT, *NOTE_TEXT))
+    yield from ((glyph, None, 0) for glyph in (*FROM, *TO, *PROBE_ORDINALS, *ORDINALS, *HEAD_TEXT, *QUAL_TEXT, *NOTE_TEXT))
     for glyph, text in VISIBLE_TEXT.items():
         path = Path()
         for i, character in enumerate(text):

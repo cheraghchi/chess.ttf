@@ -16,11 +16,12 @@ PINS = tuple(f"turnPin{axis}" for axis in range(4))
 DONE = "turnDone"
 DONE_PINS = tuple(f"turnDonePin{axis}" for axis in range(4))
 TARGET = "turnTarget"
+VICTIM = "turnVictim"
 CLEAR = ("tile", "block", "blockBlack", "reply", TARGET)
 
 
 def states():
-    return {**dict.fromkeys((ORIGIN, *PINS, DONE, *DONE_PINS), MOVERS), TARGET: TARGETS}
+    return {**dict.fromkeys((ORIGIN, *PINS, DONE, *DONE_PINS), MOVERS), TARGET: TARGETS, VICTIM: MOVERS}
 
 
 def _pawn(source, destination, capture):
@@ -69,6 +70,7 @@ def _emitter(origin, destination, capture):
 def definitions():
     """Share a substitution for moves with the same displacement."""
     from chess_turn_display import FROM, HEADS, TO
+    from chess_turn_rank import development
 
     selected_states = dict(zip((ORIGIN, *PINS), (DONE, *DONE_PINS)))
     emitters = defaultdict(list)
@@ -80,9 +82,12 @@ def definitions():
                     before = name(state, origin, piece)
                     after = name(selected_states[state], origin, piece)
                     head = HEADS[piece.upper(), capture]
-                    emit.append(f"    sub {before} by {after} {FROM[origin]} {head} {TO[destination]};")
+                    rank = development(piece, origin, destination)
+                    emit.append(f"    sub {before} by {after} {rank} {FROM[origin]} {head} {TO[destination]};")
     for label, substitutions in emitters.items():
         yield from named_lookup(label, substitutions, extension=False)
+    yield from _capture_definitions()
+
 
 
 def _center_distance(record):
@@ -91,23 +96,51 @@ def _center_distance(record):
     return abs(2 * rank - SIDE + 1) + abs(2 * file - SIDE + 1)
 
 
+def _lane_moves(capture, target_state):
+    by_line = defaultdict(list)
+    targets = MOVERS if capture else "."
+    for origin, destination, path, movers in sorted(_moves(capture), key=_center_distance):
+        lane = line_between(origin, destination)
+        conditions = {index: at(index, ".", CLEAR) for index in path}
+        conditions[origin] = at(origin, movers, _source_states(origin, destination))
+        conditions[destination] = at(destination, targets, (target_state,))
+        by_line[lane].append(rule(conditions, origin, lookup=_emitter(origin, destination, capture), line=lane))
+    return by_line
+
+
+def _capture_definitions():
+    from board_geom import LINES
+
+    lanes = _lane_moves(True, VICTIM)
+    for lane, rules in lanes.items():
+        yield from named_lookup(f"turnCapture{lane or 'Knight'}", rules,
+                                lookup_flag=f"UseMarkFilteringSet @Axis{lane}" if lane else "UseMarkFilteringSet @Board",
+                                extension=False)
+    yield from named_lookup("turnFindCapture", [
+        f"    sub {at(origin, MOVERS, (ORIGIN, *PINS))}' "
+        + " ".join(f"lookup turnCapture{lane or 'Knight'}" for lane in lanes if lane is None or origin in LINES[lane])
+        + ";"
+        for origin in range(SLOTS)
+    ], extension=False)
+
+
 def program():
-    """Emit at most one move per marked source and preserve every occupant."""
-    # The caller marks possible targets for this side. In check, only the
-    # checking piece and interposition squares can be marked.
-    for capture in (True, False):
-        pass_name = "Take" if capture else "Quiet"
-        by_line = defaultdict(list)
-        for origin, destination, path, movers in sorted(_moves(capture), key=_center_distance):
-            lane = line_between(origin, destination)
-            conditions = {index: at(index, ".", CLEAR) for index in path}
-            conditions[origin] = at(origin, movers, _source_states(origin, destination))
-            conditions[destination] = at(destination, MOVERS if capture else ".", (TARGET,))
-            by_line[lane].append(rule(conditions, origin, lookup=_emitter(origin, destination, capture), line=lane))
-        for lane, rules in by_line.items():
-            mark_filter = f"@Axis{lane}" if lane else "@Board"
-            yield from named_lookup(f"turn{pass_name}{lane or 'Knight'}", rules,
-                                    lookup_flag=f"UseMarkFilteringSet {mark_filter}", extension=False)
+    """Emit one move per marked source, testing more valuable victims first."""
+    for label, symbols in (("Queen", "Qq"), ("Rook", "Rr"), ("Minor", "NBnb"), ("Pawn", "Pp")):
+        yield from named_lookup(f"turnMark{label}Victims", [
+            f"    sub {board_class((TARGET,), symbols)} by {board_class((VICTIM,), symbols)};",
+        ], extension=False)
+        yield from named_lookup(f"turnFind{label}Captures", [
+            f"    sub {board_class((ORIGIN, *PINS), MOVERS)}' lookup turnFindCapture;",
+        ], extension=False)
+        yield from named_lookup(f"turnReset{label}Victims", [
+            f"    sub {board_class((VICTIM,), symbols)} by {board_class((TARGET,), symbols)};",
+        ], extension=False)
+
+    for lane, rules in _lane_moves(False, TARGET).items():
+        mark_filter = f"@Axis{lane}" if lane else "@Board"
+        yield from named_lookup(f"turnQuiet{lane or 'Knight'}", rules,
+                                lookup_flag=f"UseMarkFilteringSet {mark_filter}", extension=False)
 
 
 def restore():

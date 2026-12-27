@@ -19,7 +19,7 @@ def definitions():
         f"@TurnCheckDestinations = {group(TRIAL_TO)};",
         f"@TurnCheckBackups = {group(BACKUPS)};",
         "@TurnCheckMarks = [@TurnCheckOrigins @TurnCheckDestinations @TurnCheckBackups];",
-        "@TurnCheckFocus = [@TurnMoveOrdinals @TurnMoveFromCodes @TurnMoveToCodes];",
+        "@TurnCheckFocus = [@TurnProbeOrdinals @TurnMoveFromCodes @TurnMoveToCodes];",
         "@TurnCheckNotice = [@SanSafetyBadWatch @TurnCheckDestinations];",
         "@TurnCheckRollback = [@SANBase @TurnCheckBackups];",
         "@TurnCheckPair = [@SANLifted @SANLanding];",
@@ -72,6 +72,11 @@ def definitions():
             ])
     result += named_lookup("turnCheckWatchOpponent", watch,
                            lookup_flag="UseMarkFilteringSet @TurnCheckKings", extension=False)
+
+    result += named_lookup("turnCheckWatchMover", [
+        f"    sub {board_class(('tile',), pieces)}' @TurnCheckBackups by {board_class((state,), pieces)};"
+        for state, pieces in (("sanKWhite", "PNBRQ"), ("sanKBlack", "pnbrq"))
+    ], extension=False)
     result += named_lookup("turnCheckRecordPlus", [
         f"    sub {glyph} by {glyph} {display.NOTES['+']};" for glyph in TRIAL_TO
     ], extension=False)
@@ -92,8 +97,9 @@ def definitions():
 
 def program():
     result = []
-    for i, ordinal in enumerate(display.ORDINALS):
+    for i, ordinal in enumerate(display.PROBE_ORDINALS):
         stages = (
+            ("Rank", [f"    sub @TurnRankPositions' lookup turnRankActivate {ordinal};"], "UseMarkFilteringSet @TurnRankFocus"),
             ("Focus", [f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
                        "@TurnMoveToCodes' lookup turnCheckFocusTo;"], "UseMarkFilteringSet @TurnCheckFocus"),
             ("Select", ["    sub @SANBase' lookup turnCheckChooseSquares;"], "0"),
@@ -101,6 +107,12 @@ def program():
             ("Watch", ["    sub @SANBothKings' lookup turnCheckWatchOpponent;"], "0"),
             ("Safety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
             ("Annotate", ["    sub @TurnCheckDestinations' lookup turnCheckShowPlus;"], "0"),
+            ("Material", ["    sub @TurnRankTrial' lookup turnRankReadVictim;"], "0"),
+            ("ResetWatch", ["    sub [@SanSafetyWatch @SanSafetyBadWatch]' lookup sanSharedRestore;"], "0"),
+            ("WatchMover", ["    sub @SANBase' lookup turnCheckWatchMover;"], "0"),
+            ("MoverSafety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
+            ("AttackCost", ["    sub @TurnRankTrial' lookup turnRankChargeAttack lookup turnRankFinishTrial;"], "0"),
+            ("ResetMover", ["    sub [@SANKWhite @SANKBlack @SANBadKing]' lookup sanSharedRestore;"], "0"),
             ("Remove", ["    sub @SANBase' lookup turnCheckReplaceOccupant;"], "0"),
             ("Restore", ["    sub @TurnCheckMarks' lookup turnCheckRestoreOccupant;",
                          "    sub @SANScratch' lookup sanSharedRestore;"], "0"),

@@ -341,8 +341,9 @@ def _draw_chess_board(panel, black_down, write_text, text_width, caption=False):
 
 def _draw_shared_score(panel, status, write_text):
     if status in {TURN_SHORTLIST_STATUS, TURN_SHORTLIST_EMPTY_STATUS}:
-        write_text(panel, "Move shortlist", HISTORY_FOOTER_X, 1837, 188, weight="display")
-        write_text(panel, "Up to 8 playable moves", HISTORY_FOOTER_X, 1692, 106)
+        write_text(panel, "Suggested moves", HISTORY_FOOTER_X, 1837, 178, weight="display")
+        if status == TURN_SHORTLIST_STATUS:
+            write_text(panel, "Highest scores first", HISTORY_FOOTER_X, 1692, 106)
         box(panel, HISTORY_FOOTER_X, 1650, 1545, 7)
         if status == TURN_SHORTLIST_EMPTY_STATUS:
             write_text(panel, "No ordinary moves listed", HISTORY_FOOTER_X, 1479, 116)

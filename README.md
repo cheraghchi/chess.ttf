@@ -1,14 +1,14 @@
 # Chess
 
-[Live browser tester](https://cheraghchi.github.io/chess.ttf/) · [Get Chess.ttf](Chess.ttf) · Version 1.246 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.250 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
-**`Chess.ttf` does all the move replay, rule checking, and board rendering inside one TrueType font.** Its OpenType rules keep track of the position, detect check and checkmate, draw the vector boards and numbered score, and calculate the optional move queries. Players choose their moves. A compatible editor applies the font's rules through normal text shaping.
+**`Chess.ttf` replays and validates moves, evaluates the position, ranks suggestions, and draws the board and score inside one TrueType font.** Its OpenType rules detect check and checkmate and calculate legal move queries. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
 Chess was created by Mahdi Cheraghchi using generative AI tools.
 
 The editor keeps the original move text editable and syncs that text during shared play. Each player's copy of the font works out the position and draws the game locally. Outside a game line, Chess works as a regular Inter-based sans serif.
 
-[Quick start](#quick-start) · [Commands and notation](#commands-and-notation) · [Legal move queries](#legal-move-queries) · [Flip the board](#flip-the-board) · [Play with two people](#play-with-two-people) · [Install by platform](#install-by-platform) · [App settings](#app-settings) · [Browser preview](#browser-preview) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works) · [Build from source](#build-from-source)
+[Quick start](#quick-start) · [Commands and notation](#commands-and-notation) · [Evaluation bar](#evaluation-bar) · [Legal move queries](#legal-move-queries) · [Flip the board](#flip-the-board) · [Play with two people](#play-with-two-people) · [Install by platform](#install-by-platform) · [App settings](#app-settings) · [Browser preview](#browser-preview) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works) · [Build from source](#build-from-source)
 
 ## Quick start
 
@@ -43,15 +43,21 @@ No complete keyword is the beginning of another. Each two-board view shows the s
 - An illegal move leaves the pieces where they were. Edit the last move and commit it again. If Backspace removes a commit separator, that move becomes pending and the board goes back one position. For precise edits, copy the line into a plain-text view or temporarily use a different font while editing.
 - The score can hold **150 full moves** (300 individual turns, or plies). It shows the current page of the move list. To review an earlier position, copy the source line and trim the copy after the move you want.
 
+### Evaluation bar
+
+The bar combines material and central occupation. A pawn is worth 1, a knight or bishop 3, a rook 5, and a queen 9. A pawn on d4, e4, d5, or e5 earns another 0.25, as does a knight or bishop in the central sixteen squares from c3 to f6. The bar fills at an eight-point lead, and the label shows the full score. Checkmate fills the winner’s side.
+
+Try `\chess;e4;d5;exd5;`. White is a pawn ahead and has a pawn in the center, so the bar reads **Eval +1.25 White**. Append `Qxd5;` to bring it back to even.
+
 ### Legal move queries
 
 | Try | What the font displays |
 | --- | --- |
-| `\chess;?` | Up to eight opening moves in algebraic notation, such as `Nc3`, `Nf3`, and `e4`. |
-| `\chess;e4;e5;Nf3;?` | A shortlist for Black in the current position. |
+| `\chess;?` | Up to eight ranked opening suggestions in algebraic notation. |
+| `\chess;e4;e5;Nf3;?` | Ranked suggestions for Black in the current position. |
 | `\chess;?g1` | All ordinary legal destinations for the selected knight, `f3` and `h3`. |
 
-Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. The shortlist shows at most one move per piece and favors a legal capture when selecting that piece’s move. It checks pins and required replies to check. Both queries omit castling, en passant, and promotion.
+Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. Read the results from left to right across each row. The font chooses at most one candidate per piece, then ranks the candidates by material gained and the risk of losing the moved piece to an immediate capture. Central pawn moves and minor-piece development break ties among materially even candidates. The attack test is conservative, and the ranking looks only at the position immediately after each candidate. Both queries omit castling, en passant, and promotion.
 
 The display includes `x` for captures and enough of the origin square to identify the piece when two legal moves share a destination, as in `Ngf3` or `N3d2`. In the rare position where Chess can read `bxc4` as either a bishop or pawn capture, it shows an explicit pawn `P` or a bishop origin. The shortlist marks a checking move with `+`. The score writes `#` if the move ends in checkmate when played.
 
@@ -166,7 +172,7 @@ The current font was checked in HarfBuzz, macOS Core Text and AppKit, and browse
 
 ## Browser preview
 
-Open [index.html](index.html) locally to use the offline tester. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. Try the Ruy López, the Italian Game with a shortlist, the Sicilian Dragon with opposite-side castling, or Réti–Tartakower’s double check. **More examples** covers checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views. **Copy text** copies the editable game line so you can share it or open it in another editor.
+Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. The Italian Game shows ranked suggestions, and the Scandinavian Defense under **More examples** shows the evaluation bar change after a capture. Other examples include opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Use **Layout** to switch among the five board views. **Copy text** copies the editable game line so you can share it or open it in another editor.
 
 ### Host the tester on GitHub Pages
 
@@ -187,7 +193,7 @@ Put the contents of the release folder in your repository, with `index.html` and
 
 ## How it works
 
-OpenType substitutions turn the keyword and successive move tokens into a glyph sequence that represents the position. Positioning places the score and query labels. COLR/CPAL layers color the scalable board and pieces, and regular TrueType outlines provide a monochrome version. A program that can load fonts still needs to shape the whole game run for the chess behavior to work.
+OpenType substitutions turn the keyword and successive move tokens into a glyph sequence that represents the position. Further substitutions score the occupied squares and order the generated suggestions. Positioning places the score and query labels. COLR/CPAL layers color the scalable board and pieces, and regular TrueType outlines provide a monochrome version. A program that can load fonts still needs to shape the whole game run for the chess behavior to work.
 
 The file [Chess.ttf](Chess.ttf) is the only Chess component needed in a compatible editor.
 

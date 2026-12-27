@@ -18,6 +18,9 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.250 · Add a position evaluation bar for material and central occupation.
+        Rank move suggestions by material, recapture risk, and development.
+
 1.246 · Add move entry after the shortlist query marker. Package the
         build sources under OFL 1.1 with the Chess creator credit and
         the upstream Inter notices.
