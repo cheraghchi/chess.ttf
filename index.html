@@ -74,7 +74,21 @@
   }
 
   .masthead-name { font: italic 1.4rem Georgia, serif; color: var(--ink); }
-  .masthead nav { display: flex; align-items: center; gap: .75rem; }
+  .masthead nav { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+  .masthead .font-download {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: .48rem .72rem;
+    border-radius: 4px;
+    background: var(--gold);
+    color: var(--background-top);
+    font-weight: 700;
+    text-decoration: none;
+    text-shadow: none;
+    white-space: nowrap;
+  }
+  .masthead .font-download:hover { text-decoration: underline; }
 
   h1, h2, p { margin: 0; }
   .intro { margin-block-end: 1.7rem; }
@@ -280,6 +294,7 @@
 <header class="masthead">
   <span class="masthead-name">Chess.ttf</span>
   <nav aria-label="Project">
+    <a class="font-download" href="https://raw.githubusercontent.com/cheraghchi/chess.ttf/refs/heads/main/Chess.ttf" download="Chess.ttf">Download Chess.ttf</a>
     <a href="https://github.com/cheraghchi/chess.ttf">GitHub</a>
     <button type="button" id="theme">Light mode</button>
   </nav>
