@@ -298,7 +298,8 @@
       </div>
       <textarea id="game-text" rows="2" placeholder="\chess" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-describedby="move-entry-help"></textarea>
       <div id="game-help">
-        <p id="move-entry-help"><strong>Play or replay.</strong> Try <code>\chess;e4;e5;</code> to play two moves. Finish each move with <code>;</code>. Try <code>\pgn;1.e4;e5;2.Nf3</code> to replay numbered moves.</p>
+        <p id="move-entry-help"><strong>Type or paste moves.</strong> Use <code>\chess</code> or <code>\pgn</code> for either. Move numbers are optional. You can mix numbered and unnumbered moves, as in <code>\chess;1.e4;e5;2.Nf3;</code>.</p>
+        <p><strong>Play the final move.</strong> Add a space or <code>;</code> after it in a live game. A replay command such as <code>\pgn;1.e4;e5;2.Nf3</code> plays the final move automatically.</p>
         <p><strong>Get move hints.</strong> <code>\chess;?</code> ranks moves for the side to play. <code>\chess;?g1</code> shows the knight’s legal destinations. Keep the <code>?</code> and type a suggestion to play it, as in <code>\chess;?Nf3;</code>.</p>
         <p><strong>Chess rules.</strong> The font validates moves, detects check and checkmate, and handles en passant and castling on either side (<code>O-O</code> and <code>O-O-O</code>). It highlights the last move and records up to 150 full moves.</p>
         <details id="game-commands" open>
@@ -306,7 +307,7 @@
           <div class="command-tables">
             <table role="table">
               <caption>With evaluation and hints</caption>
-              <thead><tr><th scope="col">Board view</th><th scope="col">Type moves</th><th scope="col">Paste moves</th></tr></thead>
+              <thead><tr><th scope="col">Board view</th><th scope="col">Final move waits</th><th scope="col">Final move plays</th></tr></thead>
               <tbody role="rowgroup">
                 <tr role="row"><th scope="row">White at bottom</th><td><code>\chess</code></td><td><code>\pgn</code></td></tr>
                 <tr role="row"><th scope="row">Reversed</th><td><code>\flip-chess</code></td><td><code>\flip-pgn</code></td></tr>
@@ -317,7 +318,7 @@
             </table>
             <table role="table">
               <caption>Without evaluation or hints</caption>
-              <thead><tr><th scope="col">Board view</th><th scope="col">Type moves</th><th scope="col">Paste moves</th></tr></thead>
+              <thead><tr><th scope="col">Board view</th><th scope="col">Final move waits</th><th scope="col">Final move plays</th></tr></thead>
               <tbody role="rowgroup">
                 <tr role="row"><th scope="row">White at bottom</th><td><code>\no-eval-chess</code></td><td><code>\no-eval-pgn</code></td></tr>
                 <tr role="row"><th scope="row">Reversed</th><td><code>\no-eval-flip-chess</code></td><td><code>\no-eval-flip-pgn</code></td></tr>

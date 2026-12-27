@@ -26,7 +26,9 @@ The keyword needs no terminator. In the example, the first semicolon separates i
 
 ## Commands and notation
 
-| View | Type moves | Paste a game |
+You can type or paste moves with any command, including a mix of numbered and unnumbered moves. The `chess` commands keep the final move pending until you add a space or semicolon after it. The `pgn` commands play it automatically.
+
+| View | Final move waits | Final move plays |
 | --- | --- | --- |
 | White at the bottom by default | `\chess` | `\pgn` |
 | Reverse the single-board view | `\flip-chess` | `\flip-pgn` |
@@ -40,7 +42,7 @@ No complete keyword is the beginning of another. Each two-board view shows the s
 
 Use the `no-eval-` prefix after the backslash to hide the engine’s evaluation bar and both move queries for the entire game. The font still validates moves, shows check and checkmate, and keeps the score and last-move highlights.
 
-| View | Type moves | Paste a game |
+| View | Final move waits | Final move plays |
 | --- | --- | --- |
 | White at the bottom by default | `\no-eval-chess` | `\no-eval-pgn` |
 | Reverse the single-board view | `\no-eval-flip-chess` | `\no-eval-flip-pgn` |
@@ -85,13 +87,13 @@ To close a query without playing, delete it. Copying the display in a text edito
 
 ### Paste a game
 
-Copy the algebraic **move text** onto one line after a paste keyword. Try this short game.
+Copy the algebraic **move text** onto one line after a game command. Try this short replay.
 
 ```text
 \pgn 1.e4 e5 2.Nf3 Nc6
 ```
 
-The last move plays automatically. Move numbers, `1...` for Black, check and mate signs, `!?`, numeric annotations such as `$1`, and common result markers such as `1-0` are accepted. Leave out PGN headers, brace comments, variations, and line breaks. For WebKit, use semicolons between tokens, as in `\pgn;1.;e4;e5;2.;Nf3;Nc6`.
+Move numbers, `1...` for Black, check and mate signs, `!?`, numeric annotations such as `$1`, and common result markers such as `1-0` are accepted. Leave out PGN headers, brace comments, variations, and line breaks. For WebKit, use semicolons between tokens, as in `\pgn;1.;e4;e5;2.;Nf3;Nc6`.
 
 Chess uses the standard starting position and validates ordinary moves, castling on either side, and en passant. When it detects checkmate, it adds `#` to the last score entry and displays the winner. Promotion and draw adjudication are outside this release. A resignation or agreed draw can be recorded beside the game line. A pasted result marker leaves the score and board at their last played position. The 136-move 2021 championship game between Magnus Carlsen and Ian Nepomniachtchi is a tested example. [Lichess Game 6](https://lichess.org/broadcast/world-chess-championship-2021/game-6/h7a3P5YF) · [FIDE game report](https://www.fide.com/fide-world-championship-2021-are-we-there-yet/)
 
