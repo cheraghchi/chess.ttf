@@ -183,7 +183,29 @@
     font-size: .9rem;
     line-height: 1.5;
   }
-  #game-help p + p { margin-block-start: .15rem; }
+  #game-help { display: grid; gap: .4rem; }
+  #game-commands { margin-block-start: .2rem; }
+  .command-tables {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
+    align-items: start;
+    gap: .7rem 1.4rem;
+  }
+  .command-tables table { width: 100%; border-collapse: collapse; }
+  .command-tables caption {
+    padding-block-end: .2rem;
+    color: var(--ink);
+    text-align: left;
+    font-weight: 600;
+  }
+  .command-tables :is(th, td) {
+    border-bottom: 1px solid var(--line);
+    padding: .26rem .4rem .26rem 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  .command-tables tbody th { font-weight: 400; }
+  .command-tables code { padding-inline: 0; }
   #copy-status:empty, #font-status:empty { display: none; }
   #copy-status, #font-status, #example-note { margin-block-start: .43rem; }
   #font-status[data-error] { color: var(--red); }
@@ -224,6 +246,26 @@
   .extras .examples { margin-block-start: .23rem; }
   .shared-play { margin-block-end: .4rem; }
 
+  @media (max-width: 34rem) {
+    .command-tables :is(table, tbody) { display: block; }
+    .command-tables thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .command-tables tbody tr {
+      display: grid;
+      grid-template-columns: 31% minmax(0, 1fr);
+      padding-block: .18rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .command-tables tbody :is(th, td) { padding-block: .07rem; border-bottom: 0; }
+    .command-tables tbody th { grid-row: span 2; }
+    .command-tables tbody td { grid-column: 2; }
+  }
+
   @media (max-width: 520px) {
     .settings { gap: .15rem .55rem; font-size: .86rem; }
     .masthead nav { gap: .25rem; }
@@ -254,14 +296,39 @@
         <label for="game-text">Game text</label>
         <button type="button" id="copy" disabled>Copy text</button>
       </div>
-      <textarea id="game-text" rows="2" placeholder="\chess" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-describedby="game-help"></textarea>
+      <textarea id="game-text" rows="2" placeholder="\chess" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-describedby="move-entry-help"></textarea>
       <div id="game-help">
-        <p>After <code>\chess</code>, try <code>;e4;e5;</code>.</p>
-        <p><code>\chess;?</code> ranks legal move suggestions. <code>\chess;?Nf3;</code> plays one.</p>
-        <p><code>\chess;?g1</code> shows where the knight can move.</p>
-        <p>Start with <code>\no-eval-chess</code> to play without evaluation or hints.</p>
-        <p><code>\flip-chess</code> flips the board. <code>\both-chess</code> shows both sides.</p>
-        <p><code>\pgn;1.e4;e5;2.Nf3</code> replays a numbered score.</p>
+        <p id="move-entry-help"><strong>Play or replay.</strong> Try <code>\chess;e4;e5;</code> to play two moves. Finish each move with <code>;</code>. Try <code>\pgn;1.e4;e5;2.Nf3</code> to replay numbered moves.</p>
+        <p><strong>Get move hints.</strong> <code>\chess;?</code> ranks moves for the side to play. <code>\chess;?g1</code> shows the knight’s legal destinations. Keep the <code>?</code> and type a suggestion to play it, as in <code>\chess;?Nf3;</code>.</p>
+        <p><strong>Chess rules.</strong> The font validates moves, detects check and checkmate, and handles en passant and castling on either side (<code>O-O</code> and <code>O-O-O</code>). It highlights the last move and records up to 150 full moves.</p>
+        <details id="game-commands" open>
+          <summary>All commands</summary>
+          <div class="command-tables">
+            <table role="table">
+              <caption>With evaluation and hints</caption>
+              <thead><tr><th scope="col">Board view</th><th scope="col">Type moves</th><th scope="col">Paste moves</th></tr></thead>
+              <tbody role="rowgroup">
+                <tr role="row"><th scope="row">White at bottom</th><td><code>\chess</code></td><td><code>\pgn</code></td></tr>
+                <tr role="row"><th scope="row">Reversed</th><td><code>\flip-chess</code></td><td><code>\flip-pgn</code></td></tr>
+                <tr role="row"><th scope="row">Both boards, score on right</th><td><code>\both-chess</code></td><td><code>\both-pgn</code></td></tr>
+                <tr role="row"><th scope="row">Both boards, separate scores</th><td><code>\split-chess</code></td><td><code>\split-pgn</code></td></tr>
+                <tr role="row"><th scope="row">Both boards, score in middle</th><td><code>\center-chess</code></td><td><code>\center-pgn</code></td></tr>
+              </tbody>
+            </table>
+            <table role="table">
+              <caption>Without evaluation or hints</caption>
+              <thead><tr><th scope="col">Board view</th><th scope="col">Type moves</th><th scope="col">Paste moves</th></tr></thead>
+              <tbody role="rowgroup">
+                <tr role="row"><th scope="row">White at bottom</th><td><code>\no-eval-chess</code></td><td><code>\no-eval-pgn</code></td></tr>
+                <tr role="row"><th scope="row">Reversed</th><td><code>\no-eval-flip-chess</code></td><td><code>\no-eval-flip-pgn</code></td></tr>
+                <tr role="row"><th scope="row">Both boards, score on right</th><td><code>\no-eval-both-chess</code></td><td><code>\no-eval-both-pgn</code></td></tr>
+                <tr role="row"><th scope="row">Both boards, separate scores</th><td><code>\no-eval-split-chess</code></td><td><code>\no-eval-split-pgn</code></td></tr>
+                <tr role="row"><th scope="row">Both boards, score in middle</th><td><code>\no-eval-center-chess</code></td><td><code>\no-eval-center-pgn</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Both boards show the same position, with White at the bottom on the left board and Black at the bottom on the right. The opening command sets whether evaluation and hints are visible for the game.</p>
+        </details>
       </div>
       <p id="example-note" role="status" hidden></p>
       <p id="font-status" role="status">Loading the embedded font…</p>
