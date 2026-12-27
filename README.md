@@ -1,5 +1,9 @@
 # Chess
 
+[**Try Chess.ttf in your browser**](https://mahdi.ch/chess.ttf/) · Type `\chess` to see the starting board.
+
+[![Chess.ttf renders the Italian Game from typed moves](chess-social-card.png)](https://mahdi.ch/chess.ttf/)
+
 [Get Chess.ttf](Chess.ttf) · Version 1.310 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules replay and validate moves, detect check and checkmate, evaluate the position, rank suggestions, and draw the board and score. A compatible editor applies the rules through normal text shaping. Players choose their moves.
