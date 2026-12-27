@@ -18,6 +18,9 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.320 · Support pawn promotion to a queen, rook, bishop, or knight.
+        Include promotion in legal move queries, ranked suggestions, and the score.
+
 1.310 · Give monochrome dark squares wider diagonal hatching and more
         clearance around black pieces.
 

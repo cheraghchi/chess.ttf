@@ -66,8 +66,12 @@ def _knight_rules():
 def definitions(board_marks=False):
     """Return declarations for glyph classes and nested geometry lookups."""
     usual_ranks = range(SIDE, SLOTS - SIDE)
-    white_captures = [name("sanTarget", i, p) for i in usual_ranks for p in "pnbrq"]
-    black_captures = [name("sanTarget", i, p) for i in usual_ranks for p in "PNBRQ"]
+    # History's move selector admits a pawn onto its far rank only when the
+    # notation specifies the promotion. Geometry then treats it as a pawn.
+    white_ranks = range(SIDE, SLOTS) if board_marks else usual_ranks
+    black_ranks = range(SLOTS - SIDE) if board_marks else usual_ranks
+    white_captures = [name("sanTarget", i, p) for i in white_ranks for p in "pnbrq"]
+    black_captures = [name("sanTarget", i, p) for i in black_ranks for p in "PNBRQ"]
     if board_marks:
         white_captures.extend(san_ep.target_glyphs(white=True))
         black_captures.extend(san_ep.target_glyphs(white=False))
@@ -83,8 +87,8 @@ def definitions(board_marks=False):
         _class("BlackPawn", board_class(("sanTry",), "p")),
         _class("WhiteHome", _square_class("sanTry", range(SIDE, 2 * SIDE), "P")),
         _class("BlackHome", _square_class("sanTry", range(SLOTS - 2 * SIDE, SLOTS - SIDE), "p")),
-        _class("WhiteQuiet", _square_class("sanTarget", usual_ranks, ".")),
-        _class("BlackQuiet", _square_class("sanTarget", usual_ranks, ".")),
+        _class("WhiteQuiet", _square_class("sanTarget", white_ranks, ".")),
+        _class("BlackQuiet", _square_class("sanTarget", black_ranks, ".")),
         _class("WhiteCapture", group(white_captures)),
         _class("BlackCapture", group(black_captures)),
         single_lookup("sanPathMark", "@sanPathCandidates", "@sanPathMatching"),

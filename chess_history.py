@@ -12,11 +12,11 @@ from board_art import (
     SPLIT_SCORE_X,
     history_origin,
 )
-from board_geom import SLOTS, group, named_lookup, single_lookup
+from board_geom import SIDE, SLOTS, group, named_lookup, single_lookup
 from chess_castle import TOKENS as CASTLE_TOKENS
 from chess_type import text_width, write_text
 from pathops import Path, PathOp, op
-from san_lex import fallback_text
+from san_lex import PROMOTION_PIECES, fallback_text, promotion_coordinate
 
 PIECES = "PNBRQK"
 SIDES = ("W", "B", "WEP", "BEP")
@@ -26,6 +26,9 @@ KINDS = (*tuple(f"sanKind.{piece}{capture}" for capture in ("", "x") for piece i
 QUALIFIERS = ("sanAny", *(f"sanFile{i}" for i in range(8)), *(f"sanRank{i}" for i in range(8)),
               *(f"sanSquare{i:02}" for i in range(SLOTS)))
 SQUARES = tuple(f"sanCoord{i:02}" for i in range(SLOTS))
+PROMOTIONS = tuple(promotion_coordinate(square, piece)
+                   for square in (*range(SIDE), *range(SLOTS - SIDE, SLOTS))
+                   for piece in PROMOTION_PIECES)
 NOTES = ("sanNotePlus", "sanNoteMate")
 CASTLE_ENDS = ("score.coordCastleK", "score.coordCastleQ")
 MATE_RESULTS = {"White": "1–0  White wins", "Black": "0–1  Black wins"}
@@ -75,8 +78,13 @@ def _logged_coords(capture):
     return tuple(f"score.coord{i:02}{'x' if capture else ''}" for i in range(SLOTS))
 
 
+def _logged_promotions(capture):
+    return tuple(f"score.promo{glyph[-3:]}{'x' if capture else ''}" for glyph in PROMOTIONS)
+
+
 def _logged_fields():
-    return [*map(_log, KINDS + QUALIFIERS + NOTES), *_logged_coords(False), *_logged_coords(True), *CASTLE_ENDS]
+    return [*map(_log, KINDS + QUALIFIERS + NOTES), *_logged_coords(False), *_logged_coords(True),
+            *_logged_promotions(False), *_logged_promotions(True), *CASTLE_ENDS]
 
 
 def _draw_mono(content):
@@ -138,7 +146,8 @@ def glyphs(count):
     for item in QUALIFIERS:
         yield _log(item), _draw_mono(fallback_text(item)), 0
     for capture in (False, True):
-        for name, input_glyph in zip(_logged_coords(capture), SQUARES):
+        fields = _logged_coords(capture) + _logged_promotions(capture)
+        for name, input_glyph in zip(fields, SQUARES + PROMOTIONS):
             yield name, _draw_mono(("x" if capture else "") + fallback_text(input_glyph)), 0
     for name, token in zip(CASTLE_ENDS, CASTLE_TOKENS):
         yield name, _draw_mono(fallback_text(token).rstrip()), 0
@@ -180,11 +189,14 @@ def definitions(count):
         _class("ScoreQual2", list(map(_log, QUALIFIERS[17:]))),
         _class("ScoreQuietEnd", _logged_coords(False)),
         _class("ScoreTakeEnd", _logged_coords(True)),
+        _class("ScorePromotionQuiet", _logged_promotions(False)),
+        _class("ScorePromotionTake", _logged_promotions(True)),
         f"@ScoreThreeEnd = [@ScoreTakeEnd {CASTLE_ENDS[0]}];",
-        f"@ScoreEnd = [@ScoreQuietEnd @ScoreThreeEnd {CASTLE_ENDS[1]}];",
+        f"@ScoreEnd = [@ScoreQuietEnd @ScoreThreeEnd {CASTLE_ENDS[1]} @ScorePromotionQuiet @ScorePromotionTake];",
         _class("ScoreAnnotations", list(map(_log, NOTES))),
         _class("ScoreMateResults", [f"scoreGameOver{winner}" for winner in MATE_RESULTS]),
         _class("SANAnnotations", NOTES),
+        _class("SANScoreCoordinates", ["@SANCoordinates", *PROMOTIONS]),
         single_lookup("scoreKind", "@SANAnyKind", "@ScoreHead"),
         single_lookup("scoreQual", "@SANQualifiers", "@ScoreQual"),
     ]
@@ -194,7 +206,8 @@ def definitions(count):
     ], extension=False)
     result += named_lookup("scoreAppendMate", [
         f"    sub {end} by {end} {_log('sanNoteMate')};"
-        for end in [*_logged_coords(False), *_logged_coords(True), *CASTLE_ENDS]
+        for end in [*_logged_coords(False), *_logged_coords(True),
+                    *_logged_promotions(False), *_logged_promotions(True), *CASTLE_ENDS]
     ], extension=False)
     castles = {token: f"{_log('sanKind.P')} {_log('sanAny')} {end}"
                for token, end in zip(CASTLE_TOKENS, CASTLE_ENDS)}
@@ -206,12 +219,12 @@ def definitions(count):
             f"    sub {token} by {record} sanQueue{_other(side)};" for token, record in castles.items()
         ], extension=False)
     for capture, kind, klass in ((False, "Quiet", "ScoreQuietEnd"), (True, "Take", "ScoreTakeEnd")):
-        result.append(single_lookup("scoreDest" + kind, "@SANCoordinates", "@" + klass))
+        result.append(single_lookup("scoreDest" + kind, "@SANScoreCoordinates", f"[@{klass} @ScorePromotion{kind}]"))
         for suffix in SIDES:
             next_side = _other(suffix)
             result += named_lookup("scoreNext" + kind + suffix, [
                 f"    sub {source} by {logged} sanQueue{next_side};"
-                for source, logged in zip(SQUARES, _logged_coords(capture))
+                for source, logged in zip(SQUARES + PROMOTIONS, _logged_coords(capture) + _logged_promotions(capture))
             ], extension=False)
     for suffix in SIDES:
         result += named_lookup("scoreAnnotatedNext" + suffix, [
@@ -262,8 +275,8 @@ def finish_move(ply):
         row = f"@ScoreAccepted{suffix}"
         for token, kind in (("@SANQuiet", "Quiet"), ("@SANCapture", "Take")):
             fields = f"{row} {token}' lookup scoreKind @SANQualifiers' lookup scoreQual"
-            lines.append(f"    sub {fields} @SANCoordinates' lookup scoreDest{kind} @SANAnnotations' lookup scoreAnnotatedNext{suffix};")
-            lines.append(f"    sub {fields} @SANCoordinates' lookup scoreNext{kind}{suffix};")
+            lines.append(f"    sub {fields} @SANScoreCoordinates' lookup scoreDest{kind} @SANAnnotations' lookup scoreAnnotatedNext{suffix};")
+            lines.append(f"    sub {fields} @SANScoreCoordinates' lookup scoreNext{kind}{suffix};")
         if suffix in ("W", "B"):
             lines.append(f"    sub {row} @CastleNotation' lookup scoreCastleRecord @SANAnnotations' lookup scoreAnnotatedNext{suffix};")
             lines.append(f"    sub {row} @CastleNotation' lookup scoreCastleNext{suffix};")
@@ -334,6 +347,8 @@ def positioning(count):
                 for body, extra in (("@ScoreQuietEnd", 2), ("@ScoreThreeEnd", 3)):
                     lines.append(f"    pos {stem} {body} @ScoreAnnotations' {offset(total + extra)};")
         lines.append(f"    pos {row} @ScorePawnHead @ScoreQual0 {CASTLE_ENDS[1]} @ScoreAnnotations' {offset(5)};")
+        lines.append(f"    pos {row} @ScorePawnHead @ScoreQual0 @ScorePromotionQuiet @ScoreAnnotations' {offset(4)};")
+        lines.append(f"    pos {row} @ScorePawnHead @ScoreQual1 @ScorePromotionTake @ScoreAnnotations' {offset(6)};")
         if ply % PAGE_PLIES == PAGE_PLIES - 1 or ply == count - 1:
             lines.append(f"  }} scorePlacement{page:02};")
     lines += ["  lookup scoreSplitPlacement {", "    lookupflag 0;"]

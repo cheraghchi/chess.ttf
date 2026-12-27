@@ -7,6 +7,7 @@ disambiguation, and destination, while unused or partial text stays literal.
 from board_geom import SLOTS, group, named_lookup, single_lookup
 
 PIECE_LETTERS = "KQRBN"
+PROMOTION_PIECES = "QRBN"
 FILES = "abcdefgh"
 RANKS = "12345678"
 RAW_CHARS = "".join(chr(value) for value in range(32, 127))
@@ -25,6 +26,14 @@ def scoped_glyph(char):
 
 def _paste_scoped(char):
     return f"sanLexPaste{ord(char):04X}"
+
+
+def promotion_coordinate(square, piece):
+    return f"sanPromoCoord{square:02}{piece}"
+
+
+def _promotion_tokens():
+    return [f"sanPromote{piece}" for piece in PROMOTION_PIECES]
 
 
 def _names(chars, formatter):
@@ -73,6 +82,12 @@ def _case_bindings():
 
 def definitions(paste=True):
     """Return top-level FEA classes and helpers referenced by the lexer."""
+    promotion = [
+        _lex_class("SanLexPromotionLower", _names(PROMOTION_PIECES.lower(), scoped_glyph)),
+        _lex_class("SanLexPromotionUpper", _names(PROMOTION_PIECES, scoped_glyph)),
+        "@SanLexPromotion = [@SanLexPromotionLower @SanLexPromotionUpper];",
+        *_case_binding("sanLexPromote", "SanLexPromotion", _promotion_tokens()),
+    ] if not paste else []
     return [
         _lex_class("SanLexRaw", _names(RAW_CHARS, _raw)),
         _lex_class("SanLexScoped", _names(RAW_CHARS, scoped_glyph)),
@@ -92,10 +107,11 @@ def definitions(paste=True):
         _lex_class("SanLexExplicitPawn", _names("pP", scoped_glyph)),
         _lex_class("SanLexSuffix", _names("+#", scoped_glyph)),
         _lex_class("SanLexQuality", _names("!?", scoped_glyph)),
-        _lex_class("SanLexErasable", _names("0123456789xXpP+#-Oo.*/!?$", scoped_glyph)),
+        _lex_class("SanLexErasable", _names("0123456789xXpP=+#-Oo.*/!?$", scoped_glyph)),
         _lex_class("SanLexCastleHead", _names("Oo0", scoped_glyph)),
         _lex_class("SanLexCastleLetter", _names("Oo", scoped_glyph)),
         "@SanLexBoundary = [sanStart sanLexBound];",
+        *promotion,
         *(line for spec in _case_bindings() for line in _case_binding(*spec)),
         _binding("sanLexQualRank", "@SanLexRank", _indexed("sanRank", 8)),
         _binding("sanLexWideRank", "@SanLexRank", _indexed("sanLexWideRank", 8)),
@@ -113,7 +129,7 @@ def definitions(paste=True):
     ]
 
 
-def _grammar_forms():
+def _grammar_forms(promotion=False):
     capture = ("@SanLexCapture", "sanLexErase")
     file_dest = ("@SanLexFile", "sanLexDestFile")
     rank_dest = ("@SanLexRank", "sanLexDestRank")
@@ -123,6 +139,14 @@ def _grammar_forms():
             glyphs = [(glyph, f"sanLexCastle{'Q' if queen_side else 'K'}")]
             glyphs += [(scoped_glyph("-"), "sanLexErase"), (glyph, "sanLexErase")] * (2 if queen_side else 1)
             yield glyphs
+    pawn_capture = [("@SanLexFile", "sanLexPawnX"), capture, file_dest]
+    explicit_pawn = ("@SanLexExplicitPawn", "sanLexErase")
+    pawn_quiet = [("@SanLexFile", "sanLexPawnQ")]
+    if promotion:
+        choice = [(scoped_glyph("="), "sanLexErase"), ("@SanLexPromotion", "sanLexPromote")]
+        # A promotion is unambiguously a pawn move, even with a b-file capture.
+        for prefix in ([explicit_pawn, *pawn_capture], pawn_capture, pawn_quiet):
+            yield [*prefix, rank_dest, *choice]
     # Only a bare Bx/bx is shared between a bishop and a b-file pawn.
     yield [("@SanLexB", "sanLexBishopOrPawn"), capture, file_dest, rank_dest]
     for take in (True, False):
@@ -136,9 +160,9 @@ def _grammar_forms():
             mark = "D" if qualifier else ""
             piece = ("@SanLexPiece", f"sanLexPiece{mark}{action}")
             yield [piece, *qualifier, *([capture] if take else []), file_dest, rank_dest]
-    yield [("@SanLexExplicitPawn", "sanLexErase"), ("@SanLexFile", "sanLexPawnX"), capture, file_dest, rank_dest]
-    yield [("@SanLexFile", "sanLexPawnX"), capture, file_dest, rank_dest]
-    yield [("@SanLexFile", "sanLexPawnQ"), rank_dest]
+    yield [explicit_pawn, *pawn_capture, rank_dest]
+    yield [*pawn_capture, rank_dest]
+    yield [*pawn_quiet, rank_dest]
 
 
 def _match(fields, bind):
@@ -172,7 +196,7 @@ def _grammar_rules(commit=False):
     gap = (scoped_glyph(" "), "sanLexMakeBoundary")
     separator = ("@SanLexSeparator", "sanLexMakeBoundary")
     typed_separator = (group([scoped_glyph(char) for char in SEPARATORS]), "sanLexMakeBoundary")
-    for form in _grammar_forms():
+    for form in _grammar_forms(promotion=commit):
         for suffix in ([("@SanLexSuffix", suffix_action)], []):
             fields = form + suffix
             yield f"    sub {_match([*fields, separator], True)};"
@@ -205,6 +229,12 @@ def _coordinates():
         yield f"    sub sanLexWideFile{file} sanLexWideRank{rank} by sanSquare{i:02};"
 
 
+def _promotions():
+    for i in range(SLOTS):
+        for piece, token in zip(PROMOTION_PIECES, _promotion_tokens()):
+            yield f"    sub sanCoord{i:02} {token} by {promotion_coordinate(i, piece)};"
+
+
 def program(commit=False, extra_spaces=()):
     """Return FEA inside rlig, after trigger matching and before board expansion."""
     # Only the earlier prototypes retain the paste opener and synthetic boundary.
@@ -220,16 +250,20 @@ def program(commit=False, extra_spaces=()):
     decorations = []
     if commit:
         tail = "[@SanLexRank @SanLexSuffix]"
+        promotion_tail = f"{scoped_glyph('=')} @SanLexPromotion"
         quality = "@SanLexQuality' lookup sanLexErase"
         plus = scoped_glyph("+")
         decorations = [
             *named_lookup("sanLexStripQuality", [
                 f"    sub {tail} {quality} {quality} @SanLexSeparator;",
                 f"    sub {tail} {quality} @SanLexSeparator;",
+                f"    sub {promotion_tail} {quality} {quality} @SanLexSeparator;",
+                f"    sub {promotion_tail} {quality} @SanLexSeparator;",
             ], extension=False),
             *named_lookup("sanLexRemoveQuality", ["    sub sanLexDrop by NULL;"], extension=False),
             *named_lookup("sanLexFoldCheck", [
                 f"    sub @SanLexRank {plus} {plus}' @SanLexSeparator by NULL;",
+                f"    sub {promotion_tail} {plus} {plus}' @SanLexSeparator by NULL;",
             ], extension=False),
         ]
     return [
@@ -262,6 +296,7 @@ def program(commit=False, extra_spaces=()):
             ],
             extension=False,
         ),
+        *(named_lookup("sanLexPromotions", _promotions(), extension=False) if commit else []),
         *(named_lookup(
             "sanLexLiteral",
             ["    sub @SanLexScoped by @SanLexRaw;"],
@@ -276,6 +311,10 @@ def glyph_names(paste=True):
     if paste:
         yield from _names(RAW_CHARS, _paste_scoped)
         yield from (PASTE_START, PASTE_END)
+    else:
+        yield from _promotion_tokens()
+        for i in range(SLOTS):
+            yield from (promotion_coordinate(i, piece) for piece in PROMOTION_PIECES)
     yield from ("sanLexBishopOrPawnHead", "sanKind.BPx")
     yield from _piece_names("sanLexHead")
     yield from (f"sanLexHead.{piece}x" for piece in PIECE_LETTERS)
@@ -297,6 +336,8 @@ def fallback_text(glyph):
     """Visible text for a parsed token that the replay engine could not consume."""
     if glyph.startswith("sanLexInput"):
         return chr(int(glyph[-4:], 16))
+    if glyph.startswith("sanPromoCoord"):
+        return fallback_text("sanCoord" + glyph[-3:-1]) + "=" + glyph[-1]
     if glyph.startswith(("sanCoord", "sanSquare")):
         index = int(glyph[-2:])
         rank, file = divmod(index, 8)

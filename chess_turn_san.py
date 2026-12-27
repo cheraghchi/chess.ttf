@@ -239,7 +239,8 @@ def program():
         def stage(label, rules, flag="0"):
             return named_lookup(f"turnSan{label}{i:02}", rules, lookup_flag=flag, extension=False)
 
-        activate = []
+        activate = [f"    ignore sub {ordinal} @TurnSanBFile' {display.HEADS['P', True]}' "
+                    "@TurnMoveToCodes' @TurnMovePromotionBase;"]
         for piece in PIECES:
             for capture in (False, True):
                 kind = "BCapture" if piece == "B" and capture else piece

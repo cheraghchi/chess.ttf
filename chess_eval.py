@@ -15,9 +15,10 @@ from pathops import Path
 
 PIECE_VALUES = {"P": 1, "N": 3, "B": 3, "R": 5, "Q": 9}
 UNITS_PER_POINT = 4
-# Without promotion, a side has at most 39 material points, four pawns on
-# the four center squares, and four minor pieces in the central 4×4.
-EVAL_LIMIT = 39 * UNITS_PER_POINT + 4 + 4
+# Each of the eight pawns contributes at most the value of a promoted queen,
+# even with a positional bonus. The four original minor pieces can add one
+# unit each on top of their material value.
+EVAL_LIMIT = (39 + 8 * (PIECE_VALUES["Q"] - PIECE_VALUES["P"])) * UNITS_PER_POINT + 4
 BALANCES = range(-EVAL_LIMIT, EVAL_LIMIT + 1)
 RESULTS = (*BALANCES, "WhiteMate", "BlackMate")
 BAR_SCALE = 8 * UNITS_PER_POINT

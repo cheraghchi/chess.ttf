@@ -12,6 +12,7 @@ import chess_turn_check as checks
 import chess_turn_display as display
 import chess_turn_forcing as forcing
 import chess_turn_geom as geometry
+import chess_turn_promotion as promotion
 import chess_turn_rank as rank
 import chess_turn_san as notation
 import chess_turn_threat as threat
@@ -46,6 +47,7 @@ def glyphs():
     yield from checks.glyphs()
     yield from mate.glyphs()
     yield from forcing.glyphs()
+    yield from promotion.glyphs()
     yield from rank.glyphs()
     yield from notation.glyphs()
     icon = Path()
@@ -75,6 +77,7 @@ def definitions(panels):
         *display.definitions(panels),
         *geometry.definitions(),
         *threat.definitions(),
+        *promotion.definitions(panels),
         *checks.definitions(),
         *rank.definitions(panels),
         *mate.definitions(panels),
@@ -93,7 +96,7 @@ def definitions(panels):
         "@TurnKingPairParts = [@TurnKingFrom @TurnKingChosen];",
         _class("TurnKingPairs", KING_PAIRS.values()),
         "@TurnMarks = [@TurnMoveMarks @TurnCheckMarks @TurnRankMarks @TurnSanMarks "
-        "@TurnMateMarks @TurnForcingMarks @TurnKingFrom @TurnKingAllCaptures "
+        "@TurnMateMarks @TurnForcingMarks @TurnPromotionMarks @TurnKingFrom @TurnKingAllCaptures "
         "@TurnKingAllQuiets @TurnKingPairs];",
         *named_lookup("turnSaveKing", save_king, extension=False),
         *named_lookup("turnSaveFlight", save_flight, extension=False),
@@ -186,6 +189,7 @@ def before_restore():
     return [
         *named_lookup("turnMarkOrigins", prepare_sources, lookup_flag="UseMarkFilteringSet @Board"),
         *named_lookup("turnMarkTargets", prepare_targets, lookup_flag="UseMarkFilteringSet @Board"),
+        *promotion.find_choices(),
         *forcing.mark_destinations(),
         *geometry.check_candidates(),
         *forcing.preserve_candidates(),
@@ -193,6 +197,7 @@ def before_restore():
         *geometry.program(),
         *forcing.remove_duplicate_records(),
         *en_passant.turn_choices(),
+        *promotion.turn_choices(),
         *display.numbering(),
         *notation.program(),
         *geometry.restore(),

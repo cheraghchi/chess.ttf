@@ -4,6 +4,7 @@ from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup
 import chess_ep_query as en_passant
 import chess_mate_probe as mate
 import chess_turn_display as display
+import chess_turn_promotion as promotion
 
 VICTIMS = ".PNBRQpnbrq"
 TRIAL_FROM = tuple(f"turnCheckOrigin{i:02}" for i in range(SLOTS))
@@ -21,10 +22,10 @@ def definitions():
         f"@TurnCheckDestinations = {group(TRIAL_TO)};",
         f"@TurnCheckBackups = {group(BACKUPS)};",
         "@TurnCheckMarks = [@TurnCheckOrigins @TurnCheckDestinations @TurnCheckBackups];",
-        "@TurnCheckFocus = [@TurnProbeOrdinals @TurnMoveFromCodes @TurnMoveToCodes @EpQueryPending];",
+        "@TurnCheckFocus = [@TurnProbeOrdinals @TurnMoveFromCodes @TurnMoveToCodes @EpQueryPending @TurnMovePromotionBase];",
         "@TurnCheckNotice = [@SanSafetyBadWatch @TurnCheckDestinations];",
         "@TurnCheckRollback = [@SANBase @TurnCheckBackups];",
-        "@TurnCheckPair = [@SANLifted @SANLanding];",
+        "@TurnCheckPair = [@SANLifted @SANLanding @TurnPromotionFocused];",
         f"@TurnCheckWhiteLift = {board_class(('sanLift',), 'PNBRQK')};",
         f"@TurnCheckBlackLift = {board_class(('sanLift',), 'pnbrqk')};",
         "@TurnCheckKings = [@SANBothKings @TurnCheckWhiteLift @TurnCheckBlackLift];",
@@ -68,7 +69,13 @@ def definitions():
             f"    sub @SANLift{role} @SANLanding' lookup turnCheckPlace{role};",
             f"    sub @SANLanding' lookup turnCheckPlace{role} @SANLift{role};",
         ]
-    result += named_lookup("turnCheckPlacePiece", place,
+    promoted = []
+    for piece, focused in promotion.FOCUSED.items():
+        promoted.extend([
+            f"    sub {focused} @SANLiftP @SANLanding' lookup turnCheckPlace{piece};",
+            f"    sub {focused} @SANLanding' lookup turnCheckPlacedark{piece} @SANLiftdarkP;",
+        ])
+    result += named_lookup("turnCheckPlacePiece", [*promoted, *place],
                            lookup_flag="UseMarkFilteringSet @TurnCheckPair", extension=False)
     watch = []
     for side, opponent in (("White", "Black"), ("Black", "White")):
@@ -110,6 +117,8 @@ def program():
             ("Rank", [f"    sub @TurnRankPositions' lookup turnRankActivate {ordinal};"], "UseMarkFilteringSet @TurnRankFocus"),
             ("Focus", [
                 f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
+                "@TurnMoveToCodes' lookup turnCheckFocusTo @TurnMovePromotionBase' lookup turnPromotionFocus;",
+                f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
                 "@TurnMoveToCodes' lookup turnCheckFocusTo @EpQueryPending' lookup epQueryFocusVictim;",
                 f"    sub {ordinal} @TurnMoveFromCodes' lookup turnCheckFocusFrom "
                 "@TurnMoveToCodes' lookup turnCheckFocusTo;",
@@ -120,7 +129,7 @@ def program():
             ("Safety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
             *mate.stages(),
             ("Annotate", ["    sub @TurnCheckDestinations' lookup turnCheckShowPlus;"], "0"),
-            ("Material", ["    sub @TurnRankTrial' lookup turnRankReadEpVictim lookup turnRankReadVictim;"], "0"),
+            ("Material", ["    sub @TurnRankTrial' lookup turnRankReadEpVictim lookup turnRankReadVictim lookup turnRankReadPromotion;"], "0"),
             ("ResetWatch", ["    sub [@SanSafetyWatch @SanSafetyBadWatch]' lookup sanSharedRestore;"], "0"),
             ("WatchMover", ["    sub @SANBase' lookup turnCheckWatchMover;"], "0"),
             ("MoverSafety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
@@ -131,7 +140,8 @@ def program():
             ("Restore", ["    sub @TurnCheckMarks' lookup turnCheckRestoreOccupant;",
                          "    sub @SANScratch' lookup sanSharedRestore;",
                          "    sub @EpQueryVacancies' lookup epQueryRestoreVictim @EpQueryBackups;",
-                         "    sub @EpQueryFocused' lookup epQueryClearFocus;"], "0"),
+                         "    sub @EpQueryFocused' lookup epQueryClearFocus;",
+                         "    sub @TurnPromotionFocused' lookup turnPromotionUnfocus;"], "0"),
         )
         for stage, rules, flag in stages:
             result += named_lookup(f"turnCheck{stage}{i:02}", rules, lookup_flag=flag, extension=False)

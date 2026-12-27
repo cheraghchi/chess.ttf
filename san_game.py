@@ -12,6 +12,7 @@ KINDS = "PNBRQK"
 BOARD_MOVERS = PIECES[1:]
 DUAL_MODES = ("both", "split", "center")
 UNASSISTED = "chessUnassisted"
+PROMOTION_RANKS = {"W": 7, "B": 0}
 SAN_QUEUES = ("sanQueueW", "sanQueueB", "sanQueueWEP", "sanQueueBEP")
 QUEUE_ROLES = {
     "W": ("sanQueueW", "sanQueueWEP", "sanTrialW", "sanCommitW", "sanCommitWEP", "sanIllegalW", "sanAmbigW"),
@@ -68,12 +69,29 @@ def _declare(label, glyphs):
     return f"@{label} = {group(glyphs)};"
 
 
-def _simple_declarations():
+def _promotion_declarations():
+    choices = [san_lex.promotion_coordinate(i, piece)
+               for i in range(SLOTS) for piece in san_lex.PROMOTION_PIECES]
+    yield _declare("SANMoveCoordinates", ["@SANCoordinates", *choices])
+    for side, rank in PROMOTION_RANKS.items():
+        squares = range(rank * 8, (rank + 1) * 8)
+        ordinary = [f"sanCoord{i:02}" for i in range(SLOTS) if i not in squares]
+        yield _declare("SANPawnCoordinates" + side, [
+            *ordinary, *(san_lex.promotion_coordinate(i, piece)
+                         for i in squares for piece in san_lex.PROMOTION_PIECES),
+        ])
+        yield _declare("SANPromotionPut" + side, [name("sanPut", i, p) for i in squares for p in PIECES])
+        for piece in san_lex.PROMOTION_PIECES:
+            yield _declare("SANPromotion" + side + piece, [san_lex.promotion_coordinate(i, piece) for i in squares])
+
+
+def _simple_declarations(history=False):
     result = [
         _declare("SANQuiet", [f"sanKind.{p}" for p in KINDS]),
         _declare("SANCapture", [*[f"sanKind.{p}x" for p in KINDS], "sanKind.BPx"]),
         "@SANAnyKind = [@SANQuiet @SANCapture];",
         _declare("SANCoordinates", [f"sanCoord{i:02}" for i in range(SLOTS)]),
+        *(_promotion_declarations() if history else ["@SANMoveCoordinates = [@SANCoordinates];"]),
         _declare("SANQualifiers", ["sanAny", *[f"sanFile{i}" for i in range(8)], *[f"sanRank{i}" for i in range(8)],
                                     *[f"sanSquare{i:02}" for i in range(SLOTS)]]),
         _declare("SANWhiteQueue", SAN_QUEUES[::2]),
@@ -110,21 +128,27 @@ def _simple_declarations():
     return result
 
 
-def _select():
+def _select(history=False):
     for i in range(SLOTS):
         tail = " ".join(f"@Sq{k:02}" for k in range(i + 1, SLOTS))
         context = f" {tail} " if tail else " "
         qualifier = group(["sanAny", f"sanFile{i % 8}", f"sanRank{i // 8}", f"sanSquare{i:02}"])
         for white in (True, False):
+            side = "W" if white else "B"
             queue = "@SANWhiteQueue" if white else "@SANBlackQueue"
             for piece in KINDS:
                 symbol = piece if white else piece.lower()
                 alternate = ["sanKind.BPx"] if piece == "B" or (piece == "P" and i % 8 == 1) else []
                 kinds = group([f"sanKind.{piece}", f"sanKind.{piece}x", *alternate])
-                yield f"    sub {at(i, symbol)}' lookup sanMakeSource{i:02}{context}{queue} {kinds} {qualifier} @SANCoordinates;"
+                coords = f"@SANPawnCoordinates{side}" if history and piece == "P" else "@SANCoordinates"
+                yield f"    sub {at(i, symbol)}' lookup sanMakeSource{i:02}{context}{queue} {kinds} {qualifier} {coords};"
             opposing = "pnbrq" if white else "PNBRQ"
             for pieces, kinds in ((".", "@SANQuiet"), (opposing, "@SANCapture")):
                 yield f"    sub {at(i, pieces)}' lookup sanMakeTarget{i:02}{context}{queue} {kinds} @SANQualifiers sanCoord{i:02};"
+            if history and i // 8 == PROMOTION_RANKS[side]:
+                coords = group(san_lex.promotion_coordinate(i, piece) for piece in san_lex.PROMOTION_PIECES)
+                for pieces, kind in ((".", "sanKind.P"), (opposing, "sanKind.Px")):
+                    yield f"    sub {at(i, pieces)}' lookup sanMakeTarget{i:02}{context}{queue} {kind} @SANQualifiers {coords};"
 
 
 def definitions(filter_pinned=True, history_turns=0):
@@ -140,7 +164,7 @@ def definitions(filter_pinned=True, history_turns=0):
         )
     return [
         *san_lex.definitions(paste=not history),
-        *_simple_declarations(),
+        *_simple_declarations(history=history),
         _declare("SANScratch", [name(state, slot, value)
                                 for state, symbols in states(filter_pinned, history=history).items()
                                 for slot in range(SLOTS) for value in symbols]),
@@ -150,12 +174,12 @@ def definitions(filter_pinned=True, history_turns=0):
         "@SANSafetyInput = [@SanSafetyKingWhite @SanSafetyKingBlack];",
         *named_lookup("sanSharedGeometry", san_path.dispatch(), extension=False),
         *named_lookup("sanSharedSafety", san_safety.dispatch(), extension=False),
-        *named_lookup("sanSharedDestination", _commit(),
+        *named_lookup("sanSharedDestination", _commit(history=history),
                       lookup_flag="UseMarkFilteringSet @SANPair", extension=False),
         *named_lookup("sanSharedRestore", _restore(filter_pinned, history=history), extension=False),
         *history_definitions,
         *(chess_castle.definitions() if history else []),
-        *named_lookup("sanSelectSquares", _select(),
+        *named_lookup("sanSelectSquares", _select(history=history),
                       lookup_flag="UseMarkFilteringSet @Board" if history else "0"),
     ]
 
@@ -251,7 +275,18 @@ def _arrange():
         yield f"    sub @SANLanding' {source} by {target};"
 
 
-def _commit():
+def _commit(history=False):
+    if history:
+        for side, rank in PROMOTION_RANKS.items():
+            lift = "@SANLiftP" if side == "W" else "@SANLiftdarkP"
+            put = f"@SANPromotionPut{side}'"
+            squares = range(rank * 8, (rank + 1) * 8)
+            for piece in san_lex.PROMOTION_PIECES:
+                promoted = piece if side == "W" else piece.lower()
+                result = "[" + " ".join(name("tile", i, promoted) for i in squares for _ in PIECES) + "]"
+                first, second = (lift, put) if side == "W" else (put, lift)
+                yield (f"    sub {first} {second} sanCommit{side} @SANAnyKind @SANQualifiers "
+                       f"@SANPromotion{side}{piece} by {result};")
     for piece in BOARD_MOVERS:
         label = piece if piece.isupper() else "dark" + piece.upper()
         # Each old occupant on a square maps to the new piece on that square.
@@ -294,7 +329,7 @@ def _committed_selection():
     # The queue and notation are lookahead, so the matched input remains
     # exactly 64 glyphs within HarfBuzz's contextual limit.
     return [
-        f"    sub {squares} @SANQueues @SANAnyKind @SANQualifiers @SANCoordinates;",
+        f"    sub {squares} @SANQueues @SANAnyKind @SANQualifiers @SANMoveCoordinates;",
         f"    sub {squares} @SANQueues @CastleNotation;",
     ]
 
@@ -360,10 +395,10 @@ def program(turn_count, filter_pinned=True, history=False):
             rules += run("Destination", ["    sub @SANCombinedLanding' lookup sanSharedDestination;"])
             rules += run("ClearOrigin", [_clear()], "UseMarkFilteringSet @SANLifted")
         rules += run("Ambiguity", [
-            "    sub @SANYES @SANYES @SANWhiteQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanAmbigW;",
-            "    sub @SANYES @SANYES @SANBlackQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanAmbigB;",
-            "    sub @SANWhiteQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanIllegalW;",
-            "    sub @SANBlackQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanIllegalB;",
+            "    sub @SANYES @SANYES @SANWhiteQueue' @SANAnyKind @SANQualifiers @SANMoveCoordinates by sanAmbigW;",
+            "    sub @SANYES @SANYES @SANBlackQueue' @SANAnyKind @SANQualifiers @SANMoveCoordinates by sanAmbigB;",
+            "    sub @SANWhiteQueue' @SANAnyKind @SANQualifiers @SANMoveCoordinates by sanIllegalW;",
+            "    sub @SANBlackQueue' @SANAnyKind @SANQualifiers @SANMoveCoordinates by sanIllegalB;",
             *(["    sub @SANWhiteQueue' @CastleNotation by sanIllegalW;",
                "    sub @SANBlackQueue' @CastleNotation by sanIllegalB;"] if history else []),
         ], "UseMarkFilteringSet @SANYES")

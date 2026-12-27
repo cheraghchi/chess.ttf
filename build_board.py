@@ -358,7 +358,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.310" if history else "1.000"
+    version = "1.320" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -473,7 +473,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
                         "Separate moves with a space or semicolon, including after the final move. "
                         "OpenType Stylistic Set 1 reverses the selected single-board orientation. "
                         "The board highlights the origin and destination of the last played move. "
-                        "Chess accepts standard algebraic notation for en passant and castling. "
+                        "Chess accepts standard algebraic notation for castling, en passant, and pawn promotion. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
                         "Add the no-eval- prefix to any game keyword to play with the evaluation and move hints hidden. "

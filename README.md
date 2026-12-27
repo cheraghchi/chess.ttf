@@ -4,7 +4,7 @@
 
 [![Chess.ttf renders the Italian Game from typed moves](chess-social-card.png)](https://mahdi.ch/chess.ttf/)
 
-[Get Chess.ttf](Chess.ttf) · Version 1.310 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.320 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules replay and validate moves, detect check and checkmate, evaluate the position, rank suggestions, and draw the board and score. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
@@ -57,6 +57,7 @@ Earlier compact Chess keywords and `solo` Chess keywords still work. To reopen a
 - An illegal move leaves the pieces where they were. Edit the last move and commit it again. If Backspace removes a commit separator, that move becomes pending and the board goes back one position. For precise edits, copy the line into a plain-text view or temporarily use a different font while editing.
 - The board highlights the starting and ending squares of the last played move. For castling, those are the king’s two squares. The highlight follows the position as you edit the game and remains visible while you type or correct the next move.
 - Enter en passant as an ordinary pawn capture, such as `exd6`. Try `\chess;e4;a6;e5;d5;exd6;`. White’s pawn moves from e5 to d6 and the pawn on d5 disappears. The capture is available only on the immediate reply to that pawn’s double advance, and it must leave the capturing king safe.
+- When a pawn reaches the far rank, add `=Q`, `=R`, `=B`, or `=N` to choose its new piece. For example, `g8=N` promotes to a knight, and `gxh8=Q` captures and promotes to a queen.
 - The score can hold **150 full moves** (300 individual turns, or plies). It shows the current page of the move list. To review an earlier position, copy the source line and trim the copy after the move you want.
 
 ### Evaluation bar
@@ -73,7 +74,7 @@ Try `\chess;e4;d5;exd5;`. White is a pawn ahead and has a pawn in the center, so
 | `\chess;e4;e5;Nf3;?` | Ranked suggestions for Black in the current position. |
 | `\chess;?g1` | All ordinary legal destinations for the selected knight, `f3` and `h3`. |
 
-Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. Read the results from left to right across each row. The font considers up to 24 candidates, with separate slots for checking moves and en passant captures. It puts verified mates in one first. For other moves it favors safe destinations and profitable captures, uses attacked squares to estimate recapture risk, and rewards central development when material is even. The search is bounded to those candidates and the immediate reply. Both queries can display legal en passant captures. They omit castling and promotion.
+Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. Read the results from left to right across each row. The font considers up to 24 candidates, with separate slots for checking moves and en passant captures. It puts verified mates in one first. For other moves it favors safe destinations and profitable captures, uses attacked squares to estimate recapture risk, and rewards central development when material is even. The search is bounded to those candidates and the immediate reply. Both queries include legal en passant captures and promotions. The shortlist spells out a promotion such as `g8=N` or `gxh8=Q+`. The shortlist can evaluate up to three promotion destinations, with four piece choices each. A square query shows the legal destination and you choose the promotion piece when entering the move. The queries omit castling.
 
 The display includes `x` for captures and enough of the origin square to identify the piece when two legal moves share a destination, as in `Ngf3` or `N3d2`. In the rare position where Chess can read `bxc4` as either a bishop or pawn capture, it shows an explicit pawn `P` or a bishop origin. The shortlist marks check with `+` and a verified mate with `#`. Try `\chess;f3;e5;g4;?` to see Black’s `Qh4#` at the top.
 
@@ -91,7 +92,7 @@ Paste the algebraic **move text** onto one line after a Chess command. The semic
 
 Move numbers, `1...` for Black, check and mate signs, `!?`, numeric annotations such as `$1`, and common result markers such as `1-0` are accepted. Leave out PGN headers, brace comments, variations, and line breaks.
 
-Chess uses the standard starting position and validates ordinary moves, castling on either side, and en passant. When it detects checkmate, it adds `#` to the last score entry and displays the winner. Promotion and draw adjudication are outside this release. A resignation or agreed draw can be recorded beside the game line. A pasted result marker leaves the score and board at their last played position. The 136-move 2021 championship game between Magnus Carlsen and Ian Nepomniachtchi is a tested example. [Lichess Game 6](https://lichess.org/broadcast/world-chess-championship-2021/game-6/h7a3P5YF) · [FIDE game report](https://www.fide.com/fide-world-championship-2021-are-we-there-yet/)
+Chess uses the standard starting position and validates ordinary moves, castling on either side, en passant, and pawn promotion. When it detects checkmate, it adds `#` to the last score entry and displays the winner. Draw adjudication is outside this release. A resignation or agreed draw can be recorded beside the game line. A pasted result marker leaves the score and board at their last played position. The 136-move 2021 championship game between Magnus Carlsen and Ian Nepomniachtchi is a tested example. [Lichess Game 6](https://lichess.org/broadcast/world-chess-championship-2021/game-6/h7a3P5YF) · [FIDE game report](https://www.fide.com/fide-world-championship-2021-are-we-there-yet/)
 
 ## Flip the board
 

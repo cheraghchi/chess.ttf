@@ -34,20 +34,20 @@ def _landing_names(indices, occupants):
 def definitions():
     """Define geometry classes and the occupancy-preserving substitutions."""
     indices = range(SLOTS)
-    pawn_destinations = range(SIDE, SLOTS - SIDE)
     empty = group([*_landing_names(indices, "."), *(
         name(state, index, ".") for state in (TRY, REPLY) for index in indices
     )])
     result = [f"@HintGeomClear = {empty};"]
-    for side, victims, pawn, home in (
-        ("White", "pnbrq", "P", range(SIDE, 2 * SIDE)),
-        ("Black", "PNBRQ", "p", range(SLOTS - 2 * SIDE, SLOTS - SIDE)),
+    for side, victims, pawn, home, pawn_destinations in (
+        ("White", "pnbrq", "P", range(SIDE, 2 * SIDE), range(SIDE, SLOTS)),
+        ("Black", "PNBRQ", "p", range(SLOTS - 2 * SIDE, SLOTS - SIDE), range(SLOTS - SIDE)),
     ):
         pinned_file = (ORIGIN, PINS[0])
         home_class = group(name(state, i, pawn) for state in pinned_file for i in home)
         result += [
             f"@HintGeom{side}Land = {group(_landing_names(indices, '.' + victims))};",
             f"@HintGeom{side}Capture = {group(_landing_names(pawn_destinations, victims))};",
+            f"@HintGeom{side}Quiet = {group(_landing_names(pawn_destinations, '.'))};",
             f"@HintGeom{side}Home = {home_class};",
         ]
         for direction, axis_index in AXIS_INDEX.items():
@@ -58,7 +58,6 @@ def definitions():
             result.append(f"@HintGeom{side}{direction} = {board_class(pin_sources, sliders)};")
             if direction != "Rank":
                 result.append(f"@HintGeom{side}Pawn{direction} = {board_class(pin_sources, pawn)};")
-    result.append(f"@HintGeomQuiet = {group(_landing_names(pawn_destinations, '.'))};")
     result.append("lookup hintMarkGeometry {")
     for landing, symbols in LANDINGS.items():
         marked = TRY if landing == "tile" else REPLY
@@ -81,7 +80,7 @@ def _lane_rules(direction, length):
             continue
         pawn = f"@HintGeom{side}Pawn{direction}"
         if direction == "File":
-            land = "@HintGeomQuiet' lookup hintMarkGeometry"
+            land = f"@HintGeom{side}Quiet' lookup hintMarkGeometry"
             home = f"@HintGeom{side}Home"
             forward = (pawn, land) if side == "White" else (land, pawn)
             double = (home, "@HintGeomClear", land) if side == "White" else (land, "@HintGeomClear", home)

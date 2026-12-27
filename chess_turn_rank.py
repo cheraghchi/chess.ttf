@@ -8,7 +8,11 @@ import chess_turn_display as display
 PIECE_VALUES = ((1, "Pp"), (3, "NBnb"), (5, "Rr"), (9, "Qq"))
 POSITIONS = range(3)
 POSITION = tuple(f"turnRankPosition{i}" for i in POSITIONS)
-MATERIAL = (0, *(value for value, _ in PIECE_VALUES))
+CAPTURE_VALUES = (0, *(value for value, _ in PIECE_VALUES))
+PROMOTION_GAINS = {piece: value - 1 for value, symbols in PIECE_VALUES
+                   for piece in display.PROMOTION_PIECES if piece in symbols}
+MATERIAL = tuple(sorted(set(CAPTURE_VALUES) | {captured + gain for captured in CAPTURE_VALUES
+                                               for gain in PROMOTION_GAINS.values()}))
 PROBE = {(position, value): f"turnRankProbe{position}m{value}"
          for position in POSITIONS for value in MATERIAL}
 MATE_SCORE = "turnRankScoreMate"
@@ -51,6 +55,8 @@ def glyphs():
 
 
 def definitions(panels):
+    from chess_turn_promotion import FOCUSED
+
     # Ranking happens after the explicit flip has selected its panel.
     anchors = (*panels, *("flip" + panel for panel in panels))
     result = [
@@ -63,6 +69,7 @@ def definitions(panels):
         "@TurnRankFocus = [@TurnRankPositions @TurnProbeOrdinals];",
         "@TurnRankMaterial = [@TurnRankTrial @TurnCheckBackups];",
         "@TurnRankEpMaterial = [@TurnRankTrial @EpQueryBackups];",
+        "@TurnRankPromotionMaterial = [@TurnRankTrial @TurnPromotionFocused];",
         "@TurnRankRisk = [@TurnRankTrial @SANBadKing];",
         *(_class(f"TurnRankBucket{i:02}", (OPEN, BUCKETS[i])) for i in range(len(BUCKETS))),
         single_lookup("turnRankClose", OPEN, CLOSED),
@@ -79,6 +86,14 @@ def definitions(panels):
             for rule in (f"    sub {keep} @TurnRankTrial' lookup turnRankCount{value};",
                          f"    sub @TurnRankTrial' lookup turnRankCount{value} {keep};")
         ], lookup_flag="UseMarkFilteringSet @TurnRankMaterial", extension=False),
+        *[single_lookup(f"turnRankAddPromotion{piece}",
+                        group(PROBE[position, captured] for position in POSITIONS for captured in CAPTURE_VALUES),
+                        group(PROBE[position, captured + gain] for position in POSITIONS for captured in CAPTURE_VALUES))
+          for piece, gain in PROMOTION_GAINS.items()],
+        *named_lookup("turnRankReadPromotion", [
+            f"    sub @TurnRankTrial' lookup turnRankAddPromotion{piece} {focused};"
+            for piece, focused in FOCUSED.items()
+        ], lookup_flag="UseMarkFilteringSet @TurnRankPromotionMaterial", extension=False),
         *[single_lookup(f"turnRankSubtract{value}", "@TurnRankTrial",
                         "[" + " ".join(_bucket(material - value, position) for position, material in PROBE) + "]")
           for value, _ in PIECE_VALUES],
