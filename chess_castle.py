@@ -66,6 +66,11 @@ def _rights_definitions(track_repetition):
     homes = {castle.king: castle.king_piece for castle in CASTLES}
     homes.update({castle.rook: castle.rook_piece for castle in CASTLES})
     squares = sorted(homes)
+    # A promotion can temporarily mark the opposing king for a check probe.
+    # It still occupies its home square when the rook rights are reviewed.
+    occupied = {i: at(i, piece, ("tile", "sanWatch", "sanBadWatch") if piece.upper() == "K" else ("tile",))
+                for i, piece in homes.items()}
+    absent = {i: at(i, PIECES.replace(piece, "")) for i, piece in homes.items()}
     result = [_class("CastleHomes", [f"@Sq{i:02}" for i in squares])]
     for mask in range(15):
         changed = [(RIGHTS[old], RIGHTS[old & mask]) for old in range(16) if old & mask != old]
@@ -84,7 +89,7 @@ def _rights_definitions(track_repetition):
             kept = sum(castle.bit for castle in CASTLES if present[castle.king] and present[castle.rook])
             if kept == 15:
                 continue
-            position = " ".join(at(i, homes[i] if present[i] else PIECES.replace(homes[i], "")) for i in squares)
+            position = " ".join(occupied[i] if present[i] else absent[i] for i in squares)
             yield f"    sub {position} @CastleRights' lookup castleKeep{kept:02};"
 
     result += named_lookup("castleReview", checks(),

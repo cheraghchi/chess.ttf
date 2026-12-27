@@ -377,7 +377,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.330" if history else "1.000"
+    version = "1.331" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):

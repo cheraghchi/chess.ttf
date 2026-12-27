@@ -18,6 +18,9 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.331 · Update castling rights on a promotion capture before tracking
+        the resulting position for repetition.
+
 1.330 · Compute check and mate notation for promotions. Detect stalemate,
         common dead positions, the 50- and 75-move rules, and threefold or
         fivefold repetition within verified four-ply return cycles.

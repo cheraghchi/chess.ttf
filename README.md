@@ -4,7 +4,7 @@
 
 [![Chess.ttf renders the Italian Game from typed moves](chess-social-card.png)](https://mahdi.ch/chess.ttf/)
 
-[Get Chess.ttf](Chess.ttf) · Version 1.330 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.331 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules validate moves, handle castling, en passant, and promotion, detect check and checkmate, and draw the board and score with an evaluation bar and ranked move hints. Draw support includes stalemate, common dead positions, 50-move and threefold claims, and automatic 75-move and fivefold draws. Repetition detection covers verified four-ply return cycles. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
