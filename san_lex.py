@@ -71,14 +71,14 @@ def _case_bindings():
     ]
 
 
-def definitions():
+def definitions(paste=True):
     """Return top-level FEA classes and helpers referenced by the lexer."""
     return [
         _lex_class("SanLexRaw", _names(RAW_CHARS, _raw)),
         _lex_class("SanLexScoped", _names(RAW_CHARS, scoped_glyph)),
-        _lex_class("SanLexPasteScoped", _names(RAW_CHARS, _paste_scoped)),
+        *([_lex_class("SanLexPasteScoped", _names(RAW_CHARS, _paste_scoped))] if paste else []),
         _lex_class("SanLexBody", _names((c for c in RAW_CHARS if c not in SEPARATORS), scoped_glyph)),
-        _lex_class("SanLexSeparator", [*_names(SEPARATORS, scoped_glyph), PASTE_END]),
+        _lex_class("SanLexSeparator", _names(SEPARATORS, scoped_glyph) + ([PASTE_END] if paste else [])),
         _lex_class("SanLexFileLower", _names(FILES, scoped_glyph)),
         _lex_class("SanLexFileUpper", _names(FILES.upper(), scoped_glyph)),
         "@SanLexFile = [@SanLexFileLower @SanLexFileUpper];",
@@ -106,10 +106,10 @@ def definitions():
         _binding("sanLexBishopOrPawn", "@SanLexB", "sanLexBishopOrPawnHead"),
         _binding("sanLexCastleQ", "@SanLexCastleHead", "sanCastleQ"),
         _binding("sanLexCastleK", "@SanLexCastleHead", "sanCastleK"),
-        *named_lookup("sanLexPasteAppend", [
+        *(named_lookup("sanLexPasteAppend", [
             f"    sub {_paste_scoped(char)} by {scoped_glyph(char)} {PASTE_END};"
             for char in RAW_CHARS
-        ], extension=False),
+        ], extension=False) if paste else []),
     ]
 
 
@@ -207,16 +207,16 @@ def _coordinates():
 
 def program(commit=False, extra_spaces=()):
     """Return FEA inside rlig, after trigger matching and before board expansion."""
-    scope = [
-        f"    sub [{PASTE_START} @SanLexPasteScoped] @SanLexRaw' by @SanLexPasteScoped;",
-        "    sub [sanStart @SanLexScoped] @SanLexRaw' by @SanLexScoped;",
+    # Only the earlier prototypes retain the paste opener and synthetic boundary.
+    scope = [] if commit else [
+        f"    sub [{PASTE_START} @SanLexPasteScoped] @SanLexRaw' by @SanLexPasteScoped;"
     ]
+    scope.append("    sub [sanStart @SanLexScoped] @SanLexRaw' by @SanLexScoped;")
     if extra_spaces:
         spaces = group(extra_spaces)
-        scope += [
-            f"    sub [{PASTE_START} @SanLexPasteScoped] {spaces}' by {_paste_scoped(' ')};",
-            f"    sub [sanStart @SanLexScoped] {spaces}' by {scoped_glyph(' ')};",
-        ]
+        if not commit:
+            scope.append(f"    sub [{PASTE_START} @SanLexPasteScoped] {spaces}' by {_paste_scoped(' ')};")
+        scope.append(f"    sub [sanStart @SanLexScoped] {spaces}' by {scoped_glyph(' ')};")
     decorations = []
     if commit:
         tail = "[@SanLexRank @SanLexSuffix]"
@@ -234,22 +234,21 @@ def program(commit=False, extra_spaces=()):
         ]
     return [
         *named_lookup("sanLexScope", scope, extension=False),
-        *named_lookup(
+        *(named_lookup(
             "sanLexEndPaste",
             [
                 "    ignore sub @SanLexPasteScoped' @SanLexPasteScoped;",
                 "    sub @SanLexPasteScoped' lookup sanLexPasteAppend;",
             ],
             extension=False,
-        ),
-        *named_lookup(
+        ) + named_lookup(
             "sanLexNormalizePaste",
             [
                 f"    sub {PASTE_START} by sanStart;",
                 "    sub @SanLexPasteScoped by @SanLexScoped;",
             ],
             extension=False,
-        ),
+        ) if not commit else []),
         *decorations,
         *named_lookup("sanLexGrammar", _grammar_rules(commit), extension=False),
         *named_lookup("sanLexExpand", _expand_heads(), extension=False),
@@ -259,7 +258,7 @@ def program(commit=False, extra_spaces=()):
             [
                 "    sub sanLexDrop by NULL;",
                 "    sub sanLexBound by NULL;",
-                f"    sub {PASTE_END} by NULL;",
+                *([f"    sub {PASTE_END} by NULL;"] if not commit else []),
             ],
             extension=False,
         ),
@@ -271,11 +270,12 @@ def program(commit=False, extra_spaces=()):
     ]
 
 
-def glyph_names():
+def glyph_names(paste=True):
     """Return names to allocate, excluding the caller's sanStart marker."""
     yield from _names(RAW_CHARS, scoped_glyph)
-    yield from _names(RAW_CHARS, _paste_scoped)
-    yield from (PASTE_START, PASTE_END)
+    if paste:
+        yield from _names(RAW_CHARS, _paste_scoped)
+        yield from (PASTE_START, PASTE_END)
     yield from ("sanLexBishopOrPawnHead", "sanKind.BPx")
     yield from _piece_names("sanLexHead")
     yield from (f"sanLexHead.{piece}x" for piece in PIECE_LETTERS)

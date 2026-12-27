@@ -18,6 +18,10 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.300 · Use Chess commands for typed and pasted moves. Retire the separate
+        PGN commands. Finish each move, including the last, with a space or
+        semicolon.
+
 1.290 · Hyphenate multiword commands and use no-eval- for unassisted games.
         Keep previously published commands working in saved move text.
 

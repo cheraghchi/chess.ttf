@@ -30,13 +30,14 @@ def glyph_names(history=False):
     intermediates = [prefix + suffix for prefix in ("sanHalf", "sanLast")
                      for suffix in ("W", "B", "WEP", "BEP")]
     dual = [name for mode in DUAL_MODES for name in (
-        f"sanStart{mode.title()}", f"sanPaste{mode.title()}", f"{mode}Flag",
+        f"sanStart{mode.title()}", f"{mode}Flag",
     )] if history else []
     unassisted = [UNASSISTED, *(_unassisted_start(target) for _, target in _command_targets(history))] if history else []
-    return ["sanStart", "sanStartBlack", "sanPasteBlack", *dual, *unassisted,
+    legacy = ["sanPasteBlack"] if not history else []
+    return ["sanStart", "sanStartBlack", *legacy, *dual, *unassisted,
             *(chess_castle.glyph_names() if history else []),
             *[v for roles in QUEUE_ROLES.values() for v in roles], *intermediates,
-            *san_lex.glyph_names()]
+            *san_lex.glyph_names(paste=not history)]
 
 
 def glyphs_with_text():
@@ -138,7 +139,7 @@ def definitions(filter_pinned=True, history_turns=0):
             + san_ep.definitions()
         )
     return [
-        *san_lex.definitions(),
+        *san_lex.definitions(paste=not history),
         *_simple_declarations(),
         _declare("SANScratch", [name(state, slot, value)
                                 for state, symbols in states(filter_pinned, history=history).items()
@@ -160,12 +161,11 @@ def definitions(filter_pinned=True, history_turns=0):
 
 
 def _command_targets(history):
-    defaults = (("chess", "sanStart"), ("pgn", san_lex.PASTE_START))
     if not history:
-        return (("chessb", "sanStartBlack"), ("pgnb", "sanPasteBlack"), *defaults)
-    dual = [(f"{mode}-{command}", f"{target}{mode.title()}")
-            for mode in DUAL_MODES for command, target in (("chess", "sanStart"), ("pgn", "sanPaste"))]
-    return (*defaults, ("flip-chess", "sanStartBlack"), ("flip-pgn", "sanPasteBlack"), *dual)
+        return (("chessb", "sanStartBlack"), ("pgnb", "sanPasteBlack"),
+                ("chess", "sanStart"), ("pgn", san_lex.PASTE_START))
+    dual = [(f"{mode}-chess", f"sanStart{mode.title()}") for mode in DUAL_MODES]
+    return (("chess", "sanStart"), ("flip-chess", "sanStartBlack"), *dual)
 
 
 def _unassisted_start(target):
@@ -207,16 +207,14 @@ def setup(start, history=False, extra_spaces=()):
 
     escape = "uni005C"
     commands = _command_targets(history)
-    orientations = [
-        "    sub sanStartBlack by reverseFlag sanStart;",
-        f"    sub sanPasteBlack by reverseFlag {san_lex.PASTE_START};",
-    ]
+    orientations = ["    sub sanStartBlack by reverseFlag sanStart;"]
     if history:
         for mode in DUAL_MODES:
-            orientations += [
+            orientations.append(
                 f"    sub sanStart{mode.title()} by {mode}Flag sanStart;",
-                f"    sub sanPaste{mode.title()} by {mode}Flag {san_lex.PASTE_START};",
-            ]
+            )
+    else:
+        orientations.append(f"    sub sanPasteBlack by reverseFlag {san_lex.PASTE_START};")
     if history:
         entries = []
         for command, target in _history_commands():

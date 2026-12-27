@@ -358,7 +358,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.290" if history else "1.000"
+    version = "1.300" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -469,8 +469,8 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
         "psName": postscript_name,
         "version": "Version " + version,
         "description": ("Open a board with the backslash keyword chess, flip-chess, both-chess, split-chess or center-chess. "
-                        "Use a space or semicolon before the first move. "
-                        "To paste numbered movetext, use pgn, flip-pgn, both-pgn, split-pgn or center-pgn after the backslash. "
+                        "Type or paste algebraic moves after the command. Move numbers are optional. "
+                        "Separate moves with a space or semicolon, including after the final move. "
                         "OpenType Stylistic Set 1 reverses the selected single-board orientation. "
                         "The board highlights the origin and destination of the last played move. "
                         "Chess accepts standard algebraic notation for en passant and castling. "

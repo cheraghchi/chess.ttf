@@ -1,6 +1,6 @@
 # Chess
 
-[Get Chess.ttf](Chess.ttf) · Version 1.290 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.300 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules replay and validate moves, detect check and checkmate, evaluate the position, rank suggestions, and draw the board and score. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
@@ -22,19 +22,19 @@ The editor keeps the original move text editable and syncs that text during shar
 
 4. Keep the game in **one unwrapped line, in one font and one character style**. Use a larger size or a wider field for the two-board views. A landscape page, narrow margins, or an editor with horizontal scrolling can help. Use the sample above to check both the board and the score before starting a long game.
 
-The keyword needs no terminator. In the example, the first semicolon separates it from the first move. The remaining semicolons commit moves. A space can also separate typed moves. Semicolons are the most reliable choice in WebKit, where spaces in move text can shift the score away from the board.
+The board opens as soon as the keyword is complete. Separate it from the first move with a space or semicolon. A space or semicolon after a move plays it, including the final move. Semicolons are the most reliable choice in WebKit, where spaces in move text can shift the score away from the board.
 
 ## Commands and notation
 
-You can type or paste moves with any command, including a mix of numbered and unnumbered moves. The `chess` commands keep the final move pending until you add a space or semicolon after it. The `pgn` commands play it automatically.
+Type or paste moves with the same command. Numbers are optional and can appear on some moves or throughout the score.
 
-| View | Final move waits | Final move plays |
+| View | With evaluation and hints | Without evaluation or hints |
 | --- | --- | --- |
-| White at the bottom by default | `\chess` | `\pgn` |
-| Reverse the single-board view | `\flip-chess` | `\flip-pgn` |
-| Both boards with a shared score on the right | `\both-chess` | `\both-pgn` |
-| Both boards with each bottom player's moves beside their board | `\split-chess` | `\split-pgn` |
-| Both boards with the shared two-column score in the middle | `\center-chess` | `\center-pgn` |
+| White at the bottom by default | `\chess` | `\no-eval-chess` |
+| Reverse the single-board view | `\flip-chess` | `\no-eval-flip-chess` |
+| Both boards with a shared score on the right | `\both-chess` | `\no-eval-both-chess` |
+| Both boards with each bottom player's moves beside their board | `\split-chess` | `\no-eval-split-chess` |
+| Both boards with the shared two-column score in the middle | `\center-chess` | `\no-eval-center-chess` |
 
 No complete keyword is the beginning of another. Each two-board view shows the same position twice, with White at the bottom on the left and Black at the bottom on the right.
 
@@ -42,17 +42,9 @@ No complete keyword is the beginning of another. Each two-board view shows the s
 
 Use the `no-eval-` prefix after the backslash to hide the engine’s evaluation bar and both move queries for the entire game. The font still validates moves, shows check and checkmate, and keeps the score and last-move highlights.
 
-| View | Final move waits | Final move plays |
-| --- | --- | --- |
-| White at the bottom by default | `\no-eval-chess` | `\no-eval-pgn` |
-| Reverse the single-board view | `\no-eval-flip-chess` | `\no-eval-flip-pgn` |
-| Both boards with a shared score on the right | `\no-eval-both-chess` | `\no-eval-both-pgn` |
-| Both boards with each bottom player's moves beside their board | `\no-eval-split-chess` | `\no-eval-split-pgn` |
-| Both boards with the shared two-column score in the middle | `\no-eval-center-chess` | `\no-eval-center-pgn` |
-
 Try `\no-eval-chess;e4;d5;exd5;`. For two players sharing a document, start with `\no-eval-both-chess` so each player has their own orientation without engine assistance.
 
-Published commands from before 1.290 still open saved games, including compact layout names and the `solo` keywords.
+Earlier compact Chess keywords and `solo` Chess keywords still work. To reopen a score saved with an earlier PGN keyword, replace it with the Chess command for the same view and finish the last move with a space or semicolon.
 
 ### Enter and edit moves
 
@@ -87,24 +79,24 @@ To close a query without playing, delete it. Copying the display in a text edito
 
 ### Paste a game
 
-Copy the algebraic **move text** onto one line after a game command. Try this short replay.
+Paste the algebraic **move text** onto one line after a Chess command. The semicolon at the end of this example plays the final move.
 
 ```text
-\pgn 1.e4 e5 2.Nf3 Nc6
+\chess;1.e4;e5;2.Nf3;Nc6;
 ```
 
-Move numbers, `1...` for Black, check and mate signs, `!?`, numeric annotations such as `$1`, and common result markers such as `1-0` are accepted. Leave out PGN headers, brace comments, variations, and line breaks. For WebKit, use semicolons between tokens, as in `\pgn;1.;e4;e5;2.;Nf3;Nc6`.
+Move numbers, `1...` for Black, check and mate signs, `!?`, numeric annotations such as `$1`, and common result markers such as `1-0` are accepted. Leave out PGN headers, brace comments, variations, and line breaks.
 
 Chess uses the standard starting position and validates ordinary moves, castling on either side, and en passant. When it detects checkmate, it adds `#` to the last score entry and displays the winner. Promotion and draw adjudication are outside this release. A resignation or agreed draw can be recorded beside the game line. A pasted result marker leaves the score and board at their last played position. The 136-move 2021 championship game between Magnus Carlsen and Ian Nepomniachtchi is a tested example. [Lichess Game 6](https://lichess.org/broadcast/world-chess-championship-2021/game-6/h7a3P5YF) · [FIDE game report](https://www.fide.com/fide-world-championship-2021-are-we-there-yet/)
 
 ## Flip the board
 
-There are two ways to flip a single board. Use `\flip-chess` or `\flip-pgn` in the text, or turn on **Flip Board** in your app's OpenType panel. The feature is also called **Stylistic Set 1** or `ss01`. The two flips cancel when both are active.
+There are two ways to flip a single board. Use `\flip-chess` in the text, or turn on **Flip Board** in your app's OpenType panel. The feature is also called **Stylistic Set 1** or `ss01`. The two flips cancel when both are active.
 
 | Single-board keyword | Set 1 off | Set 1 on |
 | --- | --- | --- |
-| `\chess` or `\pgn` | White at bottom | Black at bottom |
-| `\flip-chess` or `\flip-pgn` | Black at bottom | White at bottom |
+| `\chess` | White at bottom | Black at bottom |
+| `\flip-chess` | Black at bottom | White at bottom |
 
 Set 1 changes the viewpoint. White still moves first and the score keeps the same White and Black columns. The three two-board layouts keep their White-left and Black-right arrangement with Set 1 on or off. If an app has no stylistic-set control, use the keyword you need.
 
