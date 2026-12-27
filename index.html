@@ -15,8 +15,8 @@
     --cue: #43e8ef;
     --gold: #ffcf55;
     --red: #ff9384;
-    --sky: #080a10;
-    --base: #303648;
+    --background-top: #090a0c;
+    --background-bottom: #414142;
     --paper: #181c28;
     --line: #687180;
     --wash: #ffffff12;
@@ -24,7 +24,7 @@
     --board-paper: #f7f3e7;
     font: clamp(16px, 1.16vw, 21px)/1.42 Graphik, "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif;
     color: var(--ink);
-    background: var(--sky);
+    background: var(--background-top);
   }
 
   :root.light {
@@ -34,8 +34,8 @@
     --cue: #006978;
     --gold: #984704;
     --red: #a52e22;
-    --sky: #fffefa;
-    --base: #dee4ee;
+    --background-top: #fff;
+    --background-bottom: #c4c7cc;
     --paper: #fff;
     --line: #949ead;
     --wash: #0001;
@@ -49,7 +49,7 @@
     min-height: 100vh;
     min-height: 100dvh;
     margin: 0;
-    background: linear-gradient(var(--sky), var(--base));
+    background: linear-gradient(var(--background-top), var(--background-bottom));
     overflow-wrap: anywhere;
   }
 
