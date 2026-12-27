@@ -343,6 +343,14 @@
     .mode-examples button { padding-inline: .25rem; }
     .sample-grid { column-gap: .5rem; }
   }
+
+  @media (max-width: 420px) {
+    .mode-examples {
+      display: grid;
+      flex-basis: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
 </style>
 </head>
 <body>
@@ -366,6 +374,7 @@
         <label for="game-text">Game text</label>
         <button type="button" id="copy" disabled>Copy text</button>
         <div class="mode-examples" role="group" aria-label="Try an example">
+          <button type="button" data-example="chess" aria-pressed="false">Chess game</button>
           <button type="button" data-example="fen" aria-pressed="false">FEN position</button>
           <button type="button" data-example="puzzle" aria-pressed="false">Play a puzzle</button>
           <button type="button" data-example="compare" aria-pressed="false">Compare lines</button>
@@ -53417,6 +53426,7 @@ pbLp7M8oOIQJDjEyOMSowMgFWXvMOhfWeFPMfl0hOVvezevLtbIuE07BO4YJjmFJ2G/yd/MUBrwfLPM9
 </script>
 <script>
   const examples = {
+    "chess": {"text": "\\chess", "note": ""},
     "opening": {
         "text": "\\chess;e4;e5;nf3;nc6;bb5;a6;ba4;nf6;o-o;be7;re1;b5;bb3;o-o;",
         "note": "Both kings have castled. The gold marks show the black king’s last move. Try Flip single board or a two-board layout."
@@ -53663,7 +53673,7 @@ pbLp7M8oOIQJDjEyOMSowMgFWXvMOhfWeFPMfl0hOVvezevLtbIuE07BO4YJjmFJ2G/yd/MUBrwfLPM9
       const example = examples[button.dataset.example];
       input.value = example.text;
       exampleNote.textContent = example.note;
-      exampleNote.hidden = false;
+      exampleNote.hidden = !example.note;
       copyStatus.textContent = "";
       render();
       input.setSelectionRange(input.value.length, input.value.length);
