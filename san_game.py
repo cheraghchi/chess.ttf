@@ -32,8 +32,8 @@ def glyph_names(history=False):
     dual = [name for mode in DUAL_MODES for name in (
         f"sanStart{mode.title()}", f"sanPaste{mode.title()}", f"{mode}Flag",
     )] if history else []
-    solo = [UNASSISTED, *(_solo_start(target) for _, target in _command_targets(history))] if history else []
-    return ["sanStart", "sanStartBlack", "sanPasteBlack", *dual, *solo,
+    unassisted = [UNASSISTED, *(_unassisted_start(target) for _, target in _command_targets(history))] if history else []
+    return ["sanStart", "sanStartBlack", "sanPasteBlack", *dual, *unassisted,
             *(chess_castle.glyph_names() if history else []),
             *[v for roles in QUEUE_ROLES.values() for v in roles], *intermediates,
             *san_lex.glyph_names()]
@@ -163,18 +163,23 @@ def _command_targets(history):
     defaults = (("chess", "sanStart"), ("pgn", san_lex.PASTE_START))
     if not history:
         return (("chessb", "sanStartBlack"), ("pgnb", "sanPasteBlack"), *defaults)
-    dual = [(f"{mode}{command}", f"{target}{mode.title()}")
+    dual = [(f"{mode}-{command}", f"{target}{mode.title()}")
             for mode in DUAL_MODES for command, target in (("chess", "sanStart"), ("pgn", "sanPaste"))]
-    return (*defaults, ("flipchess", "sanStartBlack"), ("flippgn", "sanPasteBlack"), *dual)
+    return (*defaults, ("flip-chess", "sanStartBlack"), ("flip-pgn", "sanPasteBlack"), *dual)
 
 
-def _solo_start(target):
-    return f"{target}Solo"
+def _unassisted_start(target):
+    return f"{target}Unassisted"
 
 
 def _history_commands():
     modes = _command_targets(history=True)
-    return modes + tuple((f"solo{command}", _solo_start(target)) for command, target in modes)
+    unassisted = [(f"no-eval-{command}", _unassisted_start(target)) for command, target in modes]
+    # Keep command spellings from published releases working in saved games.
+    legacy_modes = [(command.replace("-", ""), target) for command, target in modes if "-" in command]
+    legacy_unassisted = [(f"solo{command.replace('-', '')}", _unassisted_start(target))
+                         for command, target in modes]
+    return (*modes, *unassisted, *legacy_modes, *legacy_unassisted)
 
 
 def _literal(char):
@@ -186,11 +191,12 @@ def command_definitions(continuations):
     commands = _history_commands()
     letters = "".join(command for command, _ in commands)
     erased = group([_literal(char) for char in letters + letters.upper()])
+    starters = dict.fromkeys(target for _, target in commands)
     return [
         _declare("SANCommandContinuation", continuations),
         f"@ChessOptionMarks = [{UNASSISTED}];",
         single_lookup("sanEraseCommandGlyph", erased, "sanLexDrop"),
-        *(single_lookup("sanOpen" + command.title(), "uni005C", target) for command, target in commands),
+        *(single_lookup("sanOpen" + target, "uni005C", target) for target in starters),
     ]
 
 
@@ -213,8 +219,8 @@ def setup(start, history=False, extra_spaces=()):
             ]
     if history:
         entries = []
-        for command, _ in _history_commands():
-            lookup = "sanOpen" + command.title()
+        for command, target in _history_commands():
+            lookup = "sanOpen" + target
             ending = pattern(command)
             stem = " ".join(f"{glyph}'" for glyph in [escape, *ending])
             entries.append(f"    ignore sub {stem} @SANCommandContinuation;")
@@ -225,7 +231,7 @@ def setup(start, history=False, extra_spaces=()):
         # Add the option after erasing the command letters. Keep it before
         # the original opener to preserve orientation and lexer adjacency.
         rules += named_lookup("sanUnassisted", [
-            f"    sub {_solo_start(target)} by {UNASSISTED} {target};" for _, target in commands
+            f"    sub {_unassisted_start(target)} by {UNASSISTED} {target};" for _, target in commands
         ], extension=False)
     else:
         rules = named_lookup("sanEscape", [

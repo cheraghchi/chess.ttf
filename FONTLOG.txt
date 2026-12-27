@@ -18,6 +18,9 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.290 · Hyphenate multiword commands and use no-eval- for unassisted games.
+        Keep previously published commands working in saved move text.
+
 1.280 · Add solo versions of all typed and pasted game keywords. Each starts
         a game with the evaluation bar and move queries disabled.
 

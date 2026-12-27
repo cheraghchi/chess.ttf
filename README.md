@@ -1,6 +1,6 @@
 # Chess
 
-[Get Chess.ttf](Chess.ttf) · Version 1.280 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.290 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules replay and validate moves, detect check and checkmate, evaluate the position, rank suggestions, and draw the board and score. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
@@ -29,26 +29,28 @@ The keyword needs no terminator. In the example, the first semicolon separates i
 | View | Type moves | Paste a game |
 | --- | --- | --- |
 | White at the bottom by default | `\chess` | `\pgn` |
-| Reverse the single-board view | `\flipchess` | `\flippgn` |
-| Both boards with a shared score on the right | `\bothchess` | `\bothpgn` |
-| Both boards with each bottom player's moves beside their board | `\splitchess` | `\splitpgn` |
-| Both boards with the shared two-column score in the middle | `\centerchess` | `\centerpgn` |
+| Reverse the single-board view | `\flip-chess` | `\flip-pgn` |
+| Both boards with a shared score on the right | `\both-chess` | `\both-pgn` |
+| Both boards with each bottom player's moves beside their board | `\split-chess` | `\split-pgn` |
+| Both boards with the shared two-column score in the middle | `\center-chess` | `\center-pgn` |
 
-No complete keyword is the beginning of another. Each two-board view shows the same position twice, with White at the bottom on the left and Black at the bottom on the right. In v1.243, use `\flipchess` and `\flippgn` in place of the older Black-specific command names.
+No complete keyword is the beginning of another. Each two-board view shows the same position twice, with White at the bottom on the left and Black at the bottom on the right.
 
 ### Play without assistance
 
-Start with a `solo` keyword to hide the engine’s evaluation bar and both move queries for the entire game. The font still validates moves, shows check and checkmate, and keeps the score and last-move highlights.
+Use the `no-eval-` prefix after the backslash to hide the engine’s evaluation bar and both move queries for the entire game. The font still validates moves, shows check and checkmate, and keeps the score and last-move highlights.
 
 | View | Type moves | Paste a game |
 | --- | --- | --- |
-| White at the bottom by default | `\solochess` | `\solopgn` |
-| Reverse the single-board view | `\soloflipchess` | `\soloflippgn` |
-| Both boards with a shared score on the right | `\solobothchess` | `\solobothpgn` |
-| Both boards with each bottom player's moves beside their board | `\solosplitchess` | `\solosplitpgn` |
-| Both boards with the shared two-column score in the middle | `\solocenterchess` | `\solocenterpgn` |
+| White at the bottom by default | `\no-eval-chess` | `\no-eval-pgn` |
+| Reverse the single-board view | `\no-eval-flip-chess` | `\no-eval-flip-pgn` |
+| Both boards with a shared score on the right | `\no-eval-both-chess` | `\no-eval-both-pgn` |
+| Both boards with each bottom player's moves beside their board | `\no-eval-split-chess` | `\no-eval-split-pgn` |
+| Both boards with the shared two-column score in the middle | `\no-eval-center-chess` | `\no-eval-center-pgn` |
 
-Try `\solochess;e4;d5;exd5;`. For two players sharing a document, start with `\solobothchess` to give each player their own orientation with the same unassisted rules.
+Try `\no-eval-chess;e4;d5;exd5;`. For two players sharing a document, start with `\no-eval-both-chess` so each player has their own orientation without engine assistance.
+
+Published commands from before 1.290 still open saved games, including compact layout names and the `solo` keywords.
 
 ### Enter and edit moves
 
@@ -95,12 +97,12 @@ Chess uses the standard starting position and validates ordinary moves, castling
 
 ## Flip the board
 
-There are two ways to flip a single board. Use `\flipchess` or `\flippgn` in the text, or turn on **Flip Board** in your app's OpenType panel. The feature is also called **Stylistic Set 1** or `ss01`. The two flips cancel when both are active.
+There are two ways to flip a single board. Use `\flip-chess` or `\flip-pgn` in the text, or turn on **Flip Board** in your app's OpenType panel. The feature is also called **Stylistic Set 1** or `ss01`. The two flips cancel when both are active.
 
 | Single-board keyword | Set 1 off | Set 1 on |
 | --- | --- | --- |
 | `\chess` or `\pgn` | White at bottom | Black at bottom |
-| `\flipchess` or `\flippgn` | Black at bottom | White at bottom |
+| `\flip-chess` or `\flip-pgn` | Black at bottom | White at bottom |
 
 Set 1 changes the viewpoint. White still moves first and the score keeps the same White and Black columns. The three two-board layouts keep their White-left and Black-right arrangement with Set 1 on or off. If an app has no stylistic-set control, use the keyword you need.
 
@@ -110,19 +112,19 @@ The shared document, editor, or message thread carries the moves. Each player’
 
 ### A remote game in one Pages document
 
-Two friends can open the same Pages document from different cities and play by typing one move at a time. With `\bothchess`, the document shows White at the bottom on the left board and Black at the bottom on the right. Both players can follow the board from their own side while keeping a single score.
+Two friends can open the same Pages document from different cities and play by typing one move at a time. With `\both-chess`, the document shows White at the bottom on the left board and Black at the bottom on the right. Both players can follow the board from their own side while keeping a single score.
 
 1. Install the same release of Chess on both Macs. Open a Pages document in **iCloud Drive**, choose **Share → Collaborate**, and give the other player **Can make changes** access. Both players should open it in desktop Pages and run the quick-start test first.
-2. Enter `\bothchess;` on one line and format the whole line in **Chess Regular**. White appends `e4;`. After seeing that move appear, Black appends `e5;`. White can then append `Nf3;`.
+2. Enter `\both-chess;` on one line and format the whole line in **Chess Regular**. White appends `e4;`. After seeing that move appear, Black appends `e5;`. White can then append `Nf3;`.
 3. Keep the document open and take turns editing that one line. Pages syncs the text, and the font on each Mac redraws the boards from it. The same line can be reopened later to resume the game. If both players edit at once, restore the last agreed move before continuing.
 
-Use `\splitchess` for separate move columns beside the boards or `\centerchess` for a shared score between them. [Invite collaborators in Pages](https://support.apple.com/guide/pages/tan1b320e5a8/mac) · [See edits in a shared Pages document](https://support.apple.com/guide/pages/tan6df85201f/mac)
+Use `\split-chess` for separate move columns beside the boards or `\center-chess` for a shared score between them. [Invite collaborators in Pages](https://support.apple.com/guide/pages/tan1b320e5a8/mac) · [See edits in a shared Pages document](https://support.apple.com/guide/pages/tan6df85201f/mac)
 
 For desktop Word, save a `.docx` in **OneDrive** or **SharePoint**, choose **Share**, and give the other player edit access. Both people should open the same file in desktop Word and confirm that Chess renders the board and score before playing. **Flip Board** applied to the game line in Word is saved as character formatting in that document, so it is shared with the other person. [Microsoft Word coauthoring](https://support.microsoft.com/en-us/word/coauthor-documents-anywhere) · [How Word stores stylistic sets](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/4bf1dfaa-74a2-4c3b-a1bb-e3f719c94bf8)
 
 ### One source line with a private view for each player
 
-Keep a shared plain-text line such as `\chess;e4;e5;Nf3;`. Google Docs, a shared note, a chat thread, or a collaborative code editor can carry that text even if it shows the notation instead of the board. Each player opens a copy of the latest line in a local font-aware editor or browser preview. White can keep Set 1 off and Black can enable Set 1 locally. Black can also replace `\chess` with `\flipchess` **in the local copy** and leave Set 1 off. Append or post the next move back to the shared source.
+Keep a shared plain-text line such as `\chess;e4;e5;Nf3;`. Google Docs, a shared note, a chat thread, or a collaborative code editor can carry that text even if it shows the notation instead of the board. Each player opens a copy of the latest line in a local font-aware editor or browser preview. White can keep Set 1 off and Black can enable Set 1 locally. Black can also replace `\chess` with `\flip-chess` **in the local copy** and leave Set 1 off. Append or post the next move back to the shared source.
 
 If an editor shares only text and lets each person choose typography in **local user settings**, the same source can render independently on both screens. For example, an existing VS Code Live Share session can carry the text while each player configures their own local font settings. Test the rendering before using it for a full game. Shared workspace settings or shared document formatting can make a change visible to both people. [Live Share coediting](https://learn.microsoft.com/en-us/visualstudio/liveshare/use/coedit-follow-focus-visual-studio-code) · [VS Code font feature controls](https://code.visualstudio.com/updates/v1_40)
 
@@ -201,7 +203,7 @@ Put the contents of the release folder in your repository, with `index.html` and
 | The backslash command is visible | Confirm you selected **Chess Regular**, use one ordinary `\`, and try the complete current keyword `\chess`. Check for older installed copies and reopen the app after installing. Try the default font settings, then the app's ligature control if one is offered. |
 | Only part of the game renders | Keep everything in one same-style line. Paste as plain text, remove hard line breaks and markup, and make the line wider or the font size smaller. Avoid mixing font settings between the keyword and the moves. |
 | The position updates but the score is displaced | In the tested WebKit browser setup, use semicolons instead of spaces between move tokens. Use an unwrapped view or another tested renderer. |
-| The board flipped twice | Check the keyword and **Flip Board** together. With `\flipchess`, leave Set 1 off for Black at the bottom. |
+| The board flipped twice | Check the keyword and **Flip Board** together. With `\flip-chess`, leave Set 1 off for Black at the bottom. |
 | An unplayed move is visible | Complete its notation and add the next separator. If an earlier move is illegal or ambiguous, correct that move first. |
 | A command activates before adjacent non-Latin text | Some editors split scripts into separate shaping runs. A bare keyword can count as complete at that boundary. Use a code font or a separate text style when quoting the literal command. |
 | The board is tiny, clipped, or monochrome | Increase the size, leave enough line height, and give the board enough horizontal room. Some renderers display the built-in monochrome vector outlines. |

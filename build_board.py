@@ -358,7 +358,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.280" if history else "1.000"
+    version = "1.290" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -468,15 +468,15 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
         "fullName": font_name + " Regular",
         "psName": postscript_name,
         "version": "Version " + version,
-        "description": ("Open a board with the backslash keyword chess, flipchess, bothchess, splitchess or centerchess. "
+        "description": ("Open a board with the backslash keyword chess, flip-chess, both-chess, split-chess or center-chess. "
                         "Use a space or semicolon before the first move. "
-                        "To paste numbered movetext, use pgn, flippgn, bothpgn, splitpgn or centerpgn after the backslash. "
+                        "To paste numbered movetext, use pgn, flip-pgn, both-pgn, split-pgn or center-pgn after the backslash. "
                         "OpenType Stylistic Set 1 reverses the selected single-board orientation. "
                         "The board highlights the origin and destination of the last played move. "
                         "Chess accepts standard algebraic notation for en passant and castling. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
-                        "Add the solo prefix to any game keyword to play with the evaluation and move hints hidden. "
+                        "Add the no-eval- prefix to any game keyword to play with the evaluation and move hints hidden. "
                         "Type a listed move after the question mark and add a separator to play it. "
                         "A question mark plus square lists legal destinations for a single piece. "
                         f"The score records up to {san_turns} half-moves."
