@@ -46231,9 +46231,9 @@ dv2p9/9biNddlzMukIrAXUCAY/3u3wqN3v/Te6n3d+e29yhwD2EE7iG6B+4hegYYOfr9u8f377mcL7fd
       return;
     }
     board.style.removeProperty("--preview-size");
-    if (!board.hasAttribute("data-monochrome") || board.hasAttribute("data-plain") || stage.hasAttribute("data-empty")) return;
+    if (board.hasAttribute("data-plain") || stage.hasAttribute("data-empty")) return;
 
-    // The font has 227-unit cells and six hatch periods across each cell.
+    // Both font faces share one Fit size. Each 227-unit cell has six hatch periods.
     const cssSize = parseFloat(getComputedStyle(board).fontSize);
     const cell = cssSize * window.devicePixelRatio * 227 / 2048;
     const aligned = Math.floor(cell / 6) * 6;
@@ -46255,7 +46255,6 @@ dv2p9/9biNddlzMukIrAXUCAY/3u3wqN3v/Te6n3d+e29yhwD2EE7iG6B+4hegYYOfr9u8f377mcL7fd
     board.toggleAttribute("data-plain", !command);
     board.toggleAttribute("data-wide", wide);
     board.toggleAttribute("data-flipped", flip.checked);
-    board.toggleAttribute("data-monochrome", monochromeReady && monochrome.checked);
     layout.disabled = !command;
     layout.value = mode;
     flip.disabled = !command || wide;
@@ -46294,28 +46293,25 @@ dv2p9/9biNddlzMukIrAXUCAY/3u3wqN3v/Te6n3d+e29yhwD2EE7iG6B+4hegYYOfr9u8f377mcL7fd
 
   flip.addEventListener("change", render);
   monochrome.addEventListener("change", async () => {
-    if (!monochrome.checked || monochromeReady) {
-      render();
-      return;
+    if (monochrome.checked && !monochromeReady) {
+      monochrome.disabled = true;
+      delete fontStatus.dataset.error;
+      try {
+        const face = new FontFace("Chess Tester Monochrome", monochromeFontBytes(fontBytes));
+        await face.load();
+        document.fonts.add(face);
+        fontBytes = null;
+        monochromeReady = true;
+        fontStatus.textContent = "";
+      } catch {
+        monochrome.checked = false;
+        fontStatus.dataset.error = "";
+        fontStatus.textContent = "The monochrome preview could not load.";
+      } finally {
+        monochrome.disabled = false;
+      }
     }
-    monochrome.disabled = true;
-    delete fontStatus.dataset.error;
-    fontStatus.textContent = "Loading the monochrome preview…";
-    try {
-      const face = new FontFace("Chess Tester Monochrome", monochromeFontBytes(fontBytes));
-      await face.load();
-      document.fonts.add(face);
-      fontBytes = null;
-      monochromeReady = true;
-      fontStatus.textContent = "";
-    } catch {
-      monochrome.checked = false;
-      fontStatus.dataset.error = "";
-      fontStatus.textContent = "The monochrome preview could not load.";
-    } finally {
-      monochrome.disabled = false;
-      render();
-    }
+    board.toggleAttribute("data-monochrome", monochromeReady && monochrome.checked);
   });
   size.addEventListener("change", render);
   window.addEventListener("resize", sizePreview);
