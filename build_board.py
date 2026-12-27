@@ -248,16 +248,18 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         hints_positions = chess_legal.display.positioning() + chess_turn.display.positioning()
     flip_panels = ["flip" + key for key in panel_labels]
     gdef = [
-        "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks" if history else "")
+        "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks @LastMoveMarks" if history else "")
         + (" @HintMarks @TurnMarks" if hints else "") + "];",
         "table GDEF { GlyphClassDef , , @CellMarks, ; } GDEF;",
     ]
     cursor, positions = [], []
     view_definitions, view_program = [], []
     eval_definitions, eval_program, eval_flip = [], [], []
+    last_move_definitions, last_move_program, last_move_flip = [], [], []
     if history:
         import chess_eval
         import chess_history
+        import chess_last_move
         import chess_views
         cursor = chess_history.final_cursor(san_turns, [*panel_labels, *flip_panels])
         positions = chess_history.positioning(san_turns)
@@ -267,6 +269,9 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         eval_definitions = chess_eval.definitions(panel_labels)
         eval_program = chess_eval.program(panel_labels)
         eval_flip = chess_eval.flip_program()
+        last_move_definitions = chess_last_move.view_definitions(panel_labels)
+        last_move_program = chess_last_move.view_program(panel_labels)
+        last_move_flip = chess_last_move.flip_program()
     define_flip = single_lookup("flipArt", group(upright), group(inverted))
     flip_overlay = " ".join([f"{group(upright)}' lookup flipArt"] * SLOTS)
     # Name the large class once, since the lookup compiler interns per-slot coverage.
@@ -295,6 +300,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         *hints_show,
         *cursor,
         *view_program,
+        *last_move_program,
         *eval_program,
         "} rlig;",
         "feature ss01 {",
@@ -302,11 +308,13 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         f"  sub {group(style_panels)} by {group(flipped_style_panels)};",
         f"  sub {group(style_tiles)} by {group(flipped_style_tiles)};",
         *eval_flip,
+        *last_move_flip,
         "} ss01;",
     ]
     return "\n".join([*make_definitions(analysis_states), glyph_class("Upright", upright),
                       glyph_class("Inverted", inverted), define_flip,
                       *diagnostics_defs, *san_definitions, *hints_defs, *view_definitions, *eval_definitions,
+                      *last_move_definitions,
                       *gdef, *program, *positions, *hints_positions])
 
 
@@ -342,7 +350,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.250" if history else "1.000"
+    version = "1.260" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -367,9 +375,12 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     if history:
         import chess_eval
         import chess_history
+        import chess_last_move
         for name, outline, advance in chess_history.glyphs(san_turns):
             add_glyph(name, outline, advance)
         for name, outline, advance in chess_eval.glyphs():
+            add_glyph(name, outline, advance)
+        for name, outline, advance in chess_last_move.glyphs():
             add_glyph(name, outline, advance)
         if diagnose:
             import chess_legal
@@ -421,6 +432,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
         chess_views.add_glyphs(glyphs, advances, add_glyph, panel_labels)
         color_layers = chess_color.color_glyphs(glyphs, advances, add_glyph, panel_width,
                                                 projections=chess_views.color_projections())
+        color_layers.update(chess_last_move.color_layers())
 
     font = FontBuilder(plain["head"].unitsPerEm if history else 1000, isTTF=True)
     font.setupGlyphOrder(list(glyphs))
@@ -451,6 +463,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
                         "Use a space or semicolon before the first move. "
                         "To paste numbered movetext, use pgn, flippgn, bothpgn, splitpgn or centerpgn after the backslash. "
                         "OpenType Stylistic Set 1 reverses the selected single-board orientation. "
+                        "The board highlights the origin and destination of the last played move. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
                         "Type a listed move after the question mark and add a separator to play it. "

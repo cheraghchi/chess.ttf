@@ -113,4 +113,5 @@ def program():
     for line, cells in LINES.items():
         yield from named_lookup(f"hintGeometry{line}", _lane_rules(axis(line), len(cells)),
                                 lookup_flag=f"UseMarkFilteringSet @Axis{line}", extension=False)
-    yield from named_lookup("hintGeometryKnight", _knight_rules())
+    yield from named_lookup("hintGeometryKnight", _knight_rules(),
+                            lookup_flag="UseMarkFilteringSet @Board")

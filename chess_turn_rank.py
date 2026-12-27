@@ -11,7 +11,8 @@ POSITION = tuple(f"turnRankPosition{i}" for i in POSITIONS)
 MATERIAL = (0, *(value for value, _ in PIECE_VALUES))
 PROBE = {(position, value): f"turnRankProbe{position}m{value}"
          for position in POSITIONS for value in MATERIAL}
-BUCKETS = tuple(f"turnRankScore{i:02}" for i in range(11))
+MATE_SCORE = "turnRankScoreMate"
+BUCKETS = (*[f"turnRankScore{i:02}" for i in range(11)], MATE_SCORE)
 OPEN = "turnRankOpen"
 PICKED = "turnRankPicked"
 CLOSED = "turnRankClosed"
@@ -52,7 +53,7 @@ def glyphs():
 def definitions(panels):
     # Ranking happens after the explicit flip has selected its panel.
     anchors = (*panels, *("flip" + panel for panel in panels))
-    return [
+    result = [
         _class("TurnRankPanels", anchors),
         _class("TurnRankPositions", POSITION),
         _class("TurnRankTrial", PROBE.values()),
@@ -92,6 +93,16 @@ def definitions(panels):
             f"    sub {panel} by {panel} {OPEN};" for panel in anchors
         ], extension=False),
     ]
+    return result + _pick_definitions()
+
+
+def _pick_definitions():
+    result = []
+    for priority, bucket in enumerate(BUCKETS):
+        result += named_lookup(f"turnRankPickScore{priority:02}", [
+            f"    sub {OPEN}' lookup turnRankClose {bucket}' lookup turnRankPick;",
+        ], lookup_flag=f"UseMarkFilteringSet @TurnRankBucket{priority:02}", extension=False)
+    return result
 
 
 def program():
@@ -101,11 +112,12 @@ def program():
             "    sub @TurnRankPanels' lookup turnRankInsertAnchor @TurnRankScores;",
         ], lookup_flag="UseMarkFilteringSet @TurnRankScores", extension=False),
     ]
+    picks = " ".join(f"lookup turnRankPickScore{priority:02}"
+                     for priority in reversed(range(len(BUCKETS))))
     for i, ordinal in enumerate(display.ORDINALS):
-        for priority in reversed(range(len(BUCKETS))):
-            result += named_lookup(f"turnRankPick{i:02}Score{priority:02}", [
-                f"    sub {OPEN}' lookup turnRankClose {BUCKETS[priority]}' lookup turnRankPick;",
-            ], lookup_flag=f"UseMarkFilteringSet @TurnRankBucket{priority:02}", extension=False)
+        result += named_lookup(f"turnRankPick{i:02}", [
+            f"    sub {OPEN}' {picks};",
+        ], extension=False)
         result += named_lookup(f"turnRankSet{i:02}", [
             f"    sub {PICKED} by {ordinal};",
             f"    sub {CLOSED} by {OPEN};",

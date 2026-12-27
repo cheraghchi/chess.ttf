@@ -18,6 +18,10 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.260 · Highlight both squares of the last played move. Give the
+        shortlist checking candidates, mate-in-one verification, and
+        better choices when a piece could be captured.
+
 1.250 · Add a position evaluation bar for material and central occupation.
         Rank move suggestions by material, recapture risk, and development.
 

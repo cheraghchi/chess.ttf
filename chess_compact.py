@@ -1,5 +1,7 @@
 """Compact disjoint GSUB Format 3 rules into equivalent Format 2 rule sets."""
 from collections import Counter
+from itertools import product
+from math import prod
 
 from fontTools.ttLib.tables import otTables
 from fontTools.ttLib.tables.otBase import OTLOffsetOverflowError
@@ -35,18 +37,88 @@ class Partition:
         return len(self._coverage_ids) + 1
 
 
-def compact_one(subtables, lookup_type, sort_gid):
+def _refine_coverages(coverages):
+    """Split overlapping sets into disjoint classes by glyph membership."""
+    choices = {frozenset(coverage.glyphs): [] for coverage in coverages}
+    membership = {}
+    for i, glyphs in enumerate(choices):
+        bit = 1 << i
+        for glyph in glyphs:
+            membership[glyph] = membership.get(glyph, 0) | bit
+
+    cells = {}
+    for glyph, mask in membership.items():
+        cells.setdefault(mask, []).append(glyph)
+
+    partition = Partition()
+    index = list(choices)
+    for klass, (mask, glyphs) in enumerate(sorted(cells.items()), 1):
+        partition._coverage_ids[frozenset(glyphs)] = klass
+        partition._glyph_classes.update((glyph, klass) for glyph in glyphs)
+        while mask:
+            first = mask & -mask
+            choices[index[first.bit_length() - 1]].append(klass)
+            mask ^= first
+    return partition, choices
+
+
+def _expanded_rules(subtables, lookup_type):
+    """Bound the rule count so large overlaps can fall back to smaller groups."""
+    def coverages(sub):
+        if lookup_type == 6:
+            return sub.BacktrackCoverage, sub.InputCoverage, sub.LookAheadCoverage
+        return [], sub.Coverage, []
+
+    patterns = [coverages(sub) for sub in subtables]
+    compiled = [_refine_coverages(c for pattern in patterns for c in pattern[i]) for i in range(3)]
+    partitions, selectors = zip(*compiled)
+    count = 0
+    raw = []
+    for pattern, sub in zip(patterns, subtables):
+        choices = [[classes[frozenset(coverage.glyphs)] for coverage in group]
+                   for classes, group in zip(selectors, pattern)]
+        count += prod(len(options) for group in choices for options in group)
+        if count > 4096:
+            return
+        for backtrack, glyphs, lookahead in product(*(product(*group) for group in choices)):
+            raw.append((backtrack, glyphs, lookahead, sub.SubstLookupRecord))
+    before, inc, after = partitions
+    first_coverage = {glyph for _, glyphs, _ in patterns for glyph in glyphs[0].glyphs}
+    return before, inc, after, raw, first_coverage
+
+
+def compact_one(subtables, lookup_type, sort_gid, refine=False):
     if lookup_type not in (5, 6) or len(subtables) < 2:
         return
     if any(sub.Format != 3 for sub in subtables):
         return
+    if refine:
+        data = _expanded_rules(subtables, lookup_type)
+    else:
+        data = _disjoint_rules(subtables, lookup_type, sort_gid)
+    if data is None:
+        return
+    before, inc, after, raw, first_coverage = data
+    return _format_two(lookup_type, sort_gid, before, inc, after, raw, first_coverage)
+
+
+def _disjoint_rules(subtables, lookup_type, sort_gid):
     inc = Partition()
     before = Partition()
     after = Partition()
     first_coverage = set()
     raw = []
+    single_input = lookup_type == 5 and all(len(sub.Coverage) == 1 for sub in subtables)
     for sub in subtables:
         input_coverage = sub.InputCoverage if lookup_type == 6 else sub.Coverage
+        if single_input:
+            # With no other context, an earlier coverage always takes precedence.
+            remaining = set(input_coverage[0].glyphs) - first_coverage
+            if not remaining:
+                continue
+            coverage = otTables.Coverage()
+            coverage.glyphs = sorted(remaining, key=sort_gid.__getitem__)
+            input_coverage = [coverage]
         backtrack = before.encode(sub.BacktrackCoverage) if lookup_type == 6 else []
         lookahead = after.encode(sub.LookAheadCoverage) if lookup_type == 6 else []
         glyphs = inc.encode(input_coverage)
@@ -54,6 +126,10 @@ def compact_one(subtables, lookup_type, sort_gid):
             return
         first_coverage.update(input_coverage[0].glyphs)
         raw.append((backtrack, glyphs, lookahead, sub.SubstLookupRecord))
+    return before, inc, after, raw, first_coverage
+
+
+def _format_two(lookup_type, sort_gid, before, inc, after, raw, first_coverage):
     coverage = otTables.Coverage()
     coverage.glyphs = sorted(first_coverage, key=sort_gid.__getitem__)
     if lookup_type == 5:
@@ -113,6 +189,8 @@ def _compact_blocks(subtables, lookup_type, sort_gid, font):
     if len(subtables) < 2:
         return subtables
     compacted = compact_one(subtables, lookup_type, sort_gid)
+    if compacted is None and len(subtables) >= 4:
+        compacted = compact_one(subtables, lookup_type, sort_gid, refine=True)
     if compacted is not None:
         try:
             _raw(compacted, font)
@@ -150,6 +228,9 @@ def compact(font):
         compacted = _compact_blocks(subs, t, sort_gid, font)
         if len(compacted) == table_count:
             continue
+        if len(compacted) > 1:
+            # New block boundaries can put formerly separated rules together.
+            compacted = _compact_blocks(compacted, t, sort_gid, font)
         if lookup.LookupType == 7:
             wrappers = []
             for child in compacted:

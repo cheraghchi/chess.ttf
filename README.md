@@ -1,6 +1,6 @@
 # Chess
 
-[Get Chess.ttf](Chess.ttf) · Version 1.250 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.260 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` replays and validates moves, evaluates the position, ranks suggestions, and draws the board and score inside one TrueType font.** Its OpenType rules detect check and checkmate and calculate legal move queries. A compatible editor applies the rules through normal text shaping. Players choose their moves.
 
@@ -41,6 +41,7 @@ No complete keyword is the beginning of another. Each two-board view shows the s
 - Use standard algebraic notation such as `e4`, `Nf3`, `exd5`, `Nbd2`, `O-O`, and `O-O-O`. Letter case is flexible. A pending move stays visible after the board and the score marks the next entry. Add a separator to commit the move.
 - If the board says **Add origin**, give more information, such as `Nbd2` or `Nb1d2`. In a position where `bxc4` is ambiguous after case folding, `Bf1xc4` specifies a bishop from f1 and `Pbxc4` specifies the b-file pawn.
 - An illegal move leaves the pieces where they were. Edit the last move and commit it again. If Backspace removes a commit separator, that move becomes pending and the board goes back one position. For precise edits, copy the line into a plain-text view or temporarily use a different font while editing.
+- The board highlights the starting and ending squares of the last played move. For castling, those are the king’s two squares. The highlight follows the position as you edit the game and remains visible while you type or correct the next move.
 - The score can hold **150 full moves** (300 individual turns, or plies). It shows the current page of the move list. To review an earlier position, copy the source line and trim the copy after the move you want.
 
 ### Evaluation bar
@@ -57,9 +58,9 @@ Try `\chess;e4;d5;exd5;`. White is a pawn ahead and has a pawn in the center, so
 | `\chess;e4;e5;Nf3;?` | Ranked suggestions for Black in the current position. |
 | `\chess;?g1` | All ordinary legal destinations for the selected knight, `f3` and `h3`. |
 
-Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. Read the results from left to right across each row. The font chooses at most one candidate per piece, then ranks the candidates by material gained and the risk of losing the moved piece to an immediate capture. Central pawn moves and minor-piece development break ties among materially even candidates. The attack test is conservative, and the ranking looks only at the position immediately after each candidate. Both queries omit castling, en passant, and promotion.
+Put the shortlist’s `?` at the end of the line, after the last move separator. At the opening, you can also type `\chess?` directly. Read the results from left to right across each row. The font considers up to 24 candidates, with separate slots for checking moves. It puts verified mates in one first. For other moves it favors safe destinations and profitable captures, uses attacked squares to estimate recapture risk, and rewards central development when material is even. The search is bounded to those candidates and the immediate reply. Both queries omit castling, en passant, and promotion.
 
-The display includes `x` for captures and enough of the origin square to identify the piece when two legal moves share a destination, as in `Ngf3` or `N3d2`. In the rare position where Chess can read `bxc4` as either a bishop or pawn capture, it shows an explicit pawn `P` or a bishop origin. The shortlist marks a checking move with `+`. The score writes `#` if the move ends in checkmate when played.
+The display includes `x` for captures and enough of the origin square to identify the piece when two legal moves share a destination, as in `Ngf3` or `N3d2`. In the rare position where Chess can read `bxc4` as either a bishop or pawn capture, it shows an explicit pawn `P` or a bishop origin. The shortlist marks check with `+` and a verified mate with `#`. Try `\chess;f3;e5;g4;?` to see Black’s `Qh4#` at the top.
 
 To play a listed move, keep the `?` and type the move followed by `;`. For example, start with `\chess;?` and append `Nf3;`. Adding one space before the move, as in `\chess;? Nf3;`, keeps the shortlist visible while you type. In WebKit, use the compact form `\chess;?Nf3;` to keep the score aligned. The question mark stays in the editable game text. You can continue with ordinary moves or open another shortlist. For example, `\chess;?Nf3;d5;?` shows the choices for White after Black plays `d5`.
 

@@ -95,6 +95,8 @@ def _board_context(known, first, actions):
 
 
 def definitions():
+    import chess_last_move
+
     watched = {}
     probe_starts, move_starts = [], []
     probes, moves, setters = [], [], []
@@ -115,7 +117,12 @@ def definitions():
         setters.append(_class(allow, [RIGHTS[mask] for mask in range(16) if mask & castle.bit]))
         queues = "@SANWhiteQueue" if castle.side == "W" else "@SANBlackQueue"
         setters.append(single_lookup("castleTry" + castle.key, queues, castle.trial))
-        setters.append(single_lookup("castleCommit" + castle.key, castle.trial, "sanCommit" + castle.side))
+        # Expand the queue after all four board substitutions have run, so
+        # adding two marks cannot shift the indexed tile substitutions.
+        marks = " ".join(chess_last_move.active(i) for i in sorted((castle.king, castle.landing)))
+        setters += named_lookup("castleCommit" + castle.key, [
+            f"    sub {castle.trial} by {marks} sanCommit{castle.side};",
+        ], extension=False)
 
         watch_squares = (castle.king, castle.transit, castle.landing)
         first = min(watch_squares)

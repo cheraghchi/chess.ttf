@@ -15,7 +15,9 @@ PALETTE = (
     (255, 248, 233),  # Light piece fill
     (36, 47, 40),     # Dark piece outline
     (58, 74, 65),     # Dark piece fill
+    (223, 153, 34),   # Last-move square outline
 )
+LAST_MOVE_ACCENT = len(PALETTE) - 1
 
 
 def color_glyphs(glyphs, advances, add_glyph, advance, *, projections=()):

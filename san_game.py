@@ -123,14 +123,16 @@ def definitions(filter_pinned=True, history_turns=0):
     history_definitions = []
     if history_turns:
         import chess_history
-        history_definitions = chess_history.definitions(history_turns)
+        import chess_last_move
+        history_definitions = (chess_history.definitions(history_turns) +
+                               chess_last_move.game_definitions(chess_castle.CASTLES))
     return [
         *san_lex.definitions(),
         *_simple_declarations(),
         _declare("SANScratch", [name(state, slot, value)
                                 for state, symbols in states(filter_pinned).items()
                                 for slot in range(SLOTS) for value in symbols]),
-        *san_path.definitions(),
+        *san_path.definitions(board_marks=bool(history_turns)),
         *(san_pins.definitions() if filter_pinned else []),
         *san_safety.definitions(board_marks=bool(history_turns)),
         "@SANSafetyInput = [@SanSafetyKingWhite @SanSafetyKingBlack];",
@@ -246,6 +248,24 @@ def _restore(filter_pinned):
         yield f"    sub {board_class((state,), symbols)} by {board_class(('tile',), symbols)};"
 
 
+def _committed_selection():
+    """Dispatch square rules only while the queue has a complete move."""
+    castle_origins = {min(castle.king, castle.transit, castle.landing)
+                      for castle in chess_castle.CASTLES}
+    squares = " ".join(
+        f"@Sq{slot:02}' " +
+        ("lookup castleMark " if slot in castle_origins else "") +
+        "lookup sanSelectSquares"
+        for slot in range(SLOTS)
+    )
+    # The queue and notation are lookahead, so the matched input remains
+    # exactly 64 glyphs within HarfBuzz's contextual limit.
+    return [
+        f"    sub {squares} @SANQueues @SANAnyKind @SANQualifiers @SANCoordinates;",
+        f"    sub {squares} @SANQueues @CastleNotation;",
+    ]
+
+
 def program(turn_count, filter_pinned=True, history=False):
     if history:
         import chess_history
@@ -254,10 +274,10 @@ def program(turn_count, filter_pinned=True, history=False):
         def run(label, entries, flag="0"):
             return named_lookup(f"san{label}{turn:02}", entries, lookup_flag=flag, extension=False)
 
-        rules += run("Select", [
-            *(["    sub @CastleProbeOrigins' lookup castleMark lookup sanSelectSquares;"] if history else []),
-            "    sub @SANBase' lookup sanSelectSquares;",
-        ])
+        if history:
+            rules += run("Select", _committed_selection(), "UseMarkFilteringSet @Board")
+        else:
+            rules += run("Select", ["    sub @SANBase' lookup sanSelectSquares;"])
         rules += run("Geometry", ["    sub @sanPathCandidates' lookup sanSharedGeometry;"])
         if filter_pinned:
             rules += run("FindPins", san_pins.find())
@@ -293,8 +313,16 @@ def program(turn_count, filter_pinned=True, history=False):
             "    sub @SANLiftBishop @SANCommit sanKind.BPx' by sanKind.Bx;",
         ], "UseMarkFilteringSet @SANLifted")
         rules += run("TrackEnPassant", _track_ep(), "UseMarkFilteringSet @SANPair")
-        rules += run("Destination", ["    sub @SANCombinedLanding' lookup sanSharedDestination;"])
-        rules += run("ClearOrigin", [_clear()], "UseMarkFilteringSet @SANLifted")
+        if history:
+            rules += run("Destination", [
+                "    sub @LastMoveActive' lookup lastMoveRemovePrevious;",
+                "    sub @SANCombinedLanding' lookup lastMoveRecordDestination lookup sanSharedDestination;",
+            ])
+            rules += run("ClearOrigin", ["    sub @SANLifted' lookup lastMoveClearOrigin @SANCommit;"],
+                         "UseMarkFilteringSet @SANLifted")
+        else:
+            rules += run("Destination", ["    sub @SANCombinedLanding' lookup sanSharedDestination;"])
+            rules += run("ClearOrigin", [_clear()], "UseMarkFilteringSet @SANLifted")
         rules += run("Ambiguity", [
             "    sub @SANYES @SANYES @SANWhiteQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanAmbigW;",
             "    sub @SANYES @SANYES @SANBlackQueue' @SANAnyKind @SANQualifiers @SANCoordinates by sanAmbigB;",
@@ -303,7 +331,10 @@ def program(turn_count, filter_pinned=True, history=False):
             *(["    sub @SANWhiteQueue' @CastleNotation by sanIllegalW;",
                "    sub @SANBlackQueue' @CastleNotation by sanIllegalB;"] if history else []),
         ], "UseMarkFilteringSet @SANYES")
-        rules += run("Restore", ["    sub @SANScratch' lookup sanSharedRestore;"])
+        rules += run("Restore", [
+            "    sub @SANScratch' lookup sanSharedRestore;",
+            *(["    sub @LastMoveFresh' lookup lastMoveActivate;"] if history else []),
+        ])
         if history:
             rules += run("Castling", [
                 "    sub @CastleMoveOrigins' lookup castlePlace;",

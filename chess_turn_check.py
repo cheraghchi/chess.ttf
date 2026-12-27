@@ -1,6 +1,7 @@
 """Annotate shortlisted moves that give check using reversible board probes."""
 
 from board_geom import PIECES, SLOTS, at, board_class, group, name, named_lookup, single_lookup
+import chess_mate_probe as mate
 import chess_turn_display as display
 
 VICTIMS = ".PNBRQpnbrq"
@@ -96,7 +97,7 @@ def definitions():
 
 
 def program():
-    result = []
+    result = mate.shared_program()
     for i, ordinal in enumerate(display.PROBE_ORDINALS):
         stages = (
             ("Rank", [f"    sub @TurnRankPositions' lookup turnRankActivate {ordinal};"], "UseMarkFilteringSet @TurnRankFocus"),
@@ -106,12 +107,14 @@ def program():
             ("Place", ["    sub @SANLanding' lookup turnCheckPlacePiece;"], "0"),
             ("Watch", ["    sub @SANBothKings' lookup turnCheckWatchOpponent;"], "0"),
             ("Safety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
+            *mate.stages(),
             ("Annotate", ["    sub @TurnCheckDestinations' lookup turnCheckShowPlus;"], "0"),
             ("Material", ["    sub @TurnRankTrial' lookup turnRankReadVictim;"], "0"),
             ("ResetWatch", ["    sub [@SanSafetyWatch @SanSafetyBadWatch]' lookup sanSharedRestore;"], "0"),
             ("WatchMover", ["    sub @SANBase' lookup turnCheckWatchMover;"], "0"),
             ("MoverSafety", ["    sub @SANSafetyInput' lookup sanSharedSafety;"], "0"),
             ("AttackCost", ["    sub @TurnRankTrial' lookup turnRankChargeAttack lookup turnRankFinishTrial;"], "0"),
+            *mate.promote_stages(),
             ("ResetMover", ["    sub [@SANKWhite @SANKBlack @SANBadKing]' lookup sanSharedRestore;"], "0"),
             ("Remove", ["    sub @SANBase' lookup turnCheckReplaceOccupant;"], "0"),
             ("Restore", ["    sub @TurnCheckMarks' lookup turnCheckRestoreOccupant;",

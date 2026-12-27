@@ -29,7 +29,9 @@ COORDINATES = tuple(file + rank for rank in RANKS for file in FILES)
 FROM = tuple(f"turnMoveFrom{i:02}" for i in range(SLOTS))
 TO = tuple(f"turnMoveTo{i:02}" for i in range(SLOTS))
 ORDINALS = tuple(f"turnMoveOrdinal{i:02}" for i in range(MAX_MOVES))
-PROBE_ORDINALS = tuple(f"turnProbeOrdinal{i:02}" for i in range(16))
+FORCING_PROBES = 8
+PROBE_ORDINALS = tuple(f"turnProbeOrdinal{i:02}" for i in range(FORCING_PROBES + 16))
+FORCING_FROM = tuple(f"turnForcingFrom{i:02}" for i in range(SLOTS))
 HEADS = {(piece, capture): f"turnMoveHead{piece}{'x' if capture else ''}"
          for capture in (False, True) for piece in PIECES}
 EXPLICIT_PAWN_CAPTURE = "turnMoveHeadExplicitPx"
@@ -69,6 +71,9 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
         _class("TurnMoveToCodes", TO),
         _class("TurnMoveOrdinals", ORDINALS),
         _class("TurnProbeOrdinals", PROBE_ORDINALS),
+        _class("TurnForcingFrom", FORCING_FROM),
+        _class("TurnForcingSlots", PROBE_ORDINALS[:FORCING_PROBES]),
+        _class("TurnRegularSlots", PROBE_ORDINALS[FORCING_PROBES:]),
         _class("TurnMoveHeadCodes", HEAD_TEXT),
         _class("TurnMoveQuietHeads", (HEADS[piece, False] for piece in PIECES)),
         _class("TurnMoveCaptureHeads", (*(HEADS[piece, True] for piece in PIECES), EXPLICIT_PAWN_CAPTURE)),
@@ -76,7 +81,8 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
         _class("TurnMoveQualCodes", QUAL_TEXT),
         _class("TurnMoveNoteCodes", NOTE_TEXT),
         "@TurnMoveCodes = [@TurnMoveFromCodes @TurnMoveToCodes @TurnMoveHeadCodes @TurnMoveQualCodes @TurnMoveNoteCodes];",
-        "@TurnMoveStarts = [@TurnMoveFromCodes @TurnProbeOrdinals];",
+        "@TurnRegularStarts = [@TurnMoveFromCodes @TurnRegularSlots];",
+        "@TurnForcingStarts = [@TurnForcingFrom @TurnForcingSlots];",
         _class("TurnVisibleHeads", map(_label, HEAD_TEXT)),
         _class("TurnVisibleQuals", map(_label, QUAL_TEXT)),
         _class("TurnVisibleNotes", map(_label, NOTE_TEXT)),
@@ -95,8 +101,9 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
             result.append(_class(f"TurnVisible{category}{width}",
                                  (_label(raw) for raw, text in texts.items() if len(text) == width)))
     for i, ordinal in enumerate(PROBE_ORDINALS):
+        sources = FORCING_FROM if i < FORCING_PROBES else FROM
         result += named_lookup(f"turnMoveAssign{i:02}", [
-            f"    sub {code} by {ordinal} {code};" for code in FROM
+            f"    sub {code} by {ordinal} {code};" for code in sources
         ], extension=False)
     for index, file in enumerate(FILES):
         result.append(_class(f"TurnMoveFromFile{file.upper()}", FROM[index::8]))
@@ -111,12 +118,20 @@ def definitions(panels=("panelHintsTurn", "flippanelHintsTurn", "bothpanelHintsT
 
 
 def numbering():
-    """Add the slot marker and preserve the source record for SAN analysis."""
-    anchors = ("@TurnMoveAnchorPanels", *(f"{ordinal} @TurnMoveFromCodes" for ordinal in PROBE_ORDINALS[:-1]))
-    return named_lookup("turnMoveNumber", [
-        f"    sub {anchor} @TurnMoveFromCodes' lookup turnMoveAssign{i:02};"
-        for i, anchor in enumerate(anchors)
-    ], lookup_flag="UseMarkFilteringSet @TurnMoveStarts", extension=False)
+    """Reserve probes for checks as well as ordinary source candidates."""
+    result = []
+    for kind, sources, start, stop in (
+        ("Forcing", "@TurnForcingFrom", 0, FORCING_PROBES),
+        ("Regular", "@TurnMoveFromCodes", FORCING_PROBES, len(PROBE_ORDINALS)),
+    ):
+        anchors = ("@TurnMoveAnchorPanels", *(f"{ordinal} {sources}" for ordinal in PROBE_ORDINALS[start:stop - 1]))
+        result += named_lookup(f"turnNumber{kind}Moves", [
+            f"    sub {anchor} {sources}' lookup turnMoveAssign{i:02};"
+            for i, anchor in enumerate(anchors, start)
+        ], lookup_flag=f"UseMarkFilteringSet @Turn{kind}Starts", extension=False)
+    return result + named_lookup("turnNormalizeForcingOrigins", [
+        "    sub @TurnForcingFrom by @TurnMoveFromCodes;",
+    ], extension=False)
 
 
 def program():
@@ -169,7 +184,7 @@ def positioning():
 
 def glyphs():
     """Yield the input record and vector notation marks with zero advance."""
-    yield from ((glyph, None, 0) for glyph in (*FROM, *TO, *PROBE_ORDINALS, *ORDINALS, *HEAD_TEXT, *QUAL_TEXT, *NOTE_TEXT))
+    yield from ((glyph, None, 0) for glyph in (*FROM, *FORCING_FROM, *TO, *PROBE_ORDINALS, *ORDINALS, *HEAD_TEXT, *QUAL_TEXT, *NOTE_TEXT))
     for glyph, text in VISIBLE_TEXT.items():
         path = Path()
         for i, character in enumerate(text):

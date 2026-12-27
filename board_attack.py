@@ -165,7 +165,8 @@ def program(hints=False):
             f"attackMarkUnsafe{lane:02}", _attack_lane_pattern(kind, len(cells), move_test=True),
             lookup_flag=f"UseMarkFilteringSet @AttackLane{lane:02}", extension=False,
         )
-    rules += named_lookup("attackKnightDestinations", _knight_attack_rules(move_test=True))
+    rules += named_lookup("attackKnightDestinations", _knight_attack_rules(move_test=True),
+                          lookup_flag="UseMarkFilteringSet @Board" if hints else "0")
     rules += [
         *named_lookup(
             "attackNoteKingEscape",

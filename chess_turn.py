@@ -5,11 +5,14 @@ from pathops import Path
 from board_defense import PIN_STATES
 from board_geom import SLOTS, at, group, name, named_lookup, neighbors, single_lookup
 from chess_type import text_width, write_text
+import chess_mate_probe as mate
 import chess_turn_check as checks
 import chess_turn_display as display
+import chess_turn_forcing as forcing
 import chess_turn_geom as geometry
 import chess_turn_rank as rank
 import chess_turn_san as notation
+import chess_turn_threat as threat
 from san_lex import scoped_glyph
 
 QUERY, CHECK, DOUBLE_CHECK = "turnQuery", "turnQueryCheck", "turnQueryDouble"
@@ -33,12 +36,14 @@ def _tail(square, queue="@Queue"):
 
 
 def states():
-    return geometry.states() | notation.states()
+    return geometry.states() | notation.states() | threat.states() | forcing.states()
 
 
 def glyphs():
     yield from display.glyphs()
     yield from checks.glyphs()
+    yield from mate.glyphs()
+    yield from forcing.glyphs()
     yield from rank.glyphs()
     yield from notation.glyphs()
     icon = Path()
@@ -67,8 +72,11 @@ def definitions(panels):
     return [
         *display.definitions(panels),
         *geometry.definitions(),
+        *threat.definitions(),
         *checks.definitions(),
         *rank.definitions(panels),
+        *mate.definitions(panels),
+        *forcing.definitions(geometry.TARGET, geometry.VICTIM),
         *notation.definitions(),
         _class("TurnQueries", QUERY_TYPES),
         _class("TurnKingFrom", KING_SOURCE),
@@ -81,7 +89,8 @@ def definitions(panels):
         "@TurnKingChosen = [@TurnKingTake @TurnKingStep];",
         "@TurnKingPairParts = [@TurnKingFrom @TurnKingChosen];",
         _class("TurnKingPairs", KING_PAIRS.values()),
-        "@TurnMarks = [@TurnMoveMarks @TurnCheckMarks @TurnRankMarks @TurnSanMarks @TurnKingFrom @TurnKingAllCaptures "
+        "@TurnMarks = [@TurnMoveMarks @TurnCheckMarks @TurnRankMarks @TurnSanMarks "
+        "@TurnMateMarks @TurnForcingMarks @TurnKingFrom @TurnKingAllCaptures "
         "@TurnKingAllQuiets @TurnKingPairs];",
         *named_lookup("turnSaveKing", save_king, extension=False),
         *named_lookup("turnSaveFlight", save_flight, extension=False),
@@ -168,12 +177,18 @@ def before_restore():
             ):
                 for old, pieces in options:
                     prepare_targets.append(
-                        f"    sub {at(i, pieces, (old,))}' {tail} {query} by {at(i, pieces, ('turnTarget',))};"
+                        f"    sub {at(i, pieces, (old,))}' {tail} {query} "
+                        f"by {at(i, pieces, (threat.SAFE[color == 'White'],))};"
                     )
     return [
         *named_lookup("turnMarkOrigins", prepare_sources, lookup_flag="UseMarkFilteringSet @Board"),
         *named_lookup("turnMarkTargets", prepare_targets, lookup_flag="UseMarkFilteringSet @Board"),
+        *forcing.mark_destinations(),
+        *geometry.check_candidates(),
+        *forcing.preserve_candidates(),
+        *threat.program(geometry.TARGET, geometry.RISKY_TARGET),
         *geometry.program(),
+        *forcing.remove_duplicate_records(),
         *display.numbering(),
         *notation.program(),
         *geometry.restore(),

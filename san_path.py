@@ -62,7 +62,7 @@ def _knight_rules():
                 )
 
 
-def definitions():
+def definitions(board_marks=False):
     """Return declarations for glyph classes and nested geometry lookups."""
     usual_ranks = range(SIDE, SLOTS - SIDE)
     result = [
@@ -90,7 +90,8 @@ def definitions():
             lookup_flag=f"UseMarkFilteringSet @Axis{line}",
             extension=False,
         )
-    result += named_lookup("sanPathKnight", _knight_rules())
+    result += named_lookup("sanPathKnight", _knight_rules(),
+                           lookup_flag="UseMarkFilteringSet @Board" if board_marks else "0")
     return result
 
 
