@@ -9,121 +9,147 @@
 <title>Chess tester</title>
 <style>
   :root {
+    color-scheme: dark;
+    --ink: #fff;
+    --dim: #c6ccd9;
+    --cue: #43e8ef;
+    --gold: #ffcf55;
+    --red: #ff9384;
+    --sky: #080a10;
+    --base: #303648;
+    --paper: #181c28;
+    --line: #687180;
+    --wash: #ffffff12;
+    --shade: 1px 2px 2px #0008;
+    --board-paper: #f7f3e7;
+    font: clamp(16px, 1.16vw, 21px)/1.42 Graphik, "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--sky);
+  }
+
+  :root.light {
     color-scheme: light;
-    --ink: #202d23;
-    --muted: #4e6053;
-    --line: #c9d1c3;
-    --wash: #edf0e7;
-    --paper: #fffef9;
-    --green: #385942;
-    font-family: system-ui, sans-serif;
+    --ink: #171c2a;
+    --dim: #454f61;
+    --cue: #006978;
+    --gold: #984704;
+    --red: #a52e22;
+    --sky: #fffefa;
+    --base: #dee4ee;
+    --paper: #fff;
+    --line: #949ead;
+    --wash: #0001;
+    --shade: none;
+    --board-paper: #fffefa;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-
+  [hidden] { display: none !important; }
   body {
+    min-height: 100vh;
+    min-height: 100dvh;
     margin: 0;
-    color: var(--ink);
-    background: #f6f5ee;
+    background: linear-gradient(var(--sky), var(--base));
+    overflow-wrap: anywhere;
   }
 
   main {
-    max-width: 1120px;
+    width: min(92%, 76rem);
     margin-inline: auto;
-    padding: clamp(24px, 5vw, 66px) clamp(14px, 4vw, 42px) 40px;
+    padding-block: clamp(1rem, 3vw, 2.35rem) 2.5rem;
   }
+
+  .masthead, .toolbar, .entry-heading, .settings, .examples {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .masthead, .toolbar, .entry-heading { justify-content: space-between; gap: .5rem 1rem; }
+
+  .masthead {
+    padding: .55rem clamp(.65rem, 2.5vw, 3.5rem);
+    color: var(--dim);
+    text-shadow: var(--shade);
+  }
+
+  .masthead-name { font: italic 1.4rem Georgia, serif; color: var(--ink); }
+  .masthead nav { display: flex; align-items: center; gap: .75rem; }
 
   h1, h2, p { margin: 0; }
-
-  .intro { margin-block-end: 26px; }
-
+  .intro { margin-block-end: 1.7rem; }
   h1 {
-    font: 400 clamp(2.85rem, 7vw, 4.75rem)/1 Georgia, serif;
-    letter-spacing: -.055em;
+    color: var(--gold);
+    font: italic 400 clamp(2.8rem, 7vw, 5.25rem)/1.06 Georgia, serif;
+    letter-spacing: -.045em;
+    text-shadow: var(--shade);
+  }
+  .author { margin-block-start: .3rem; }
+  .intro .hint { margin-block-start: .8rem; }
+
+  .workspace { border-block: 1px solid var(--line); }
+  .entry { padding-block: .8rem .85rem; }
+  .toolbar { padding-block: .5rem; border-top: 1px solid var(--line); }
+
+  h2, .entry-heading label {
+    color: var(--gold);
+    font-size: 1.25rem;
+    font-weight: 500;
+    text-shadow: var(--shade);
   }
 
-  .intro p {
-    margin-block-start: 10px;
-    color: var(--muted);
-    line-height: 1.5;
+  .settings, .examples { gap: .25rem .65rem; }
+  .settings label { display: inline-flex; align-items: center; gap: .35rem; }
+  input[type="checkbox"] { margin: 0; accent-color: var(--gold); }
+
+  button, textarea, select { color: inherit; font: inherit; }
+  button, select, textarea, summary { max-width: 100%; }
+  button, select, summary { cursor: pointer; touch-action: manipulation; }
+  button, select { min-height: 44px; }
+  button {
+    padding: .48rem .72rem;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    text-shadow: var(--shade);
   }
 
-  .workspace {
-    border: 1px solid var(--line);
-    border-radius: 14px;
+  button:hover:enabled, summary:hover { color: var(--cue); background: var(--wash); }
+  button:disabled, select:disabled { opacity: .52; cursor: default; }
+  button[aria-pressed="true"] { color: var(--cue); background: var(--wash); box-shadow: inset 0 -2px var(--cue); }
+
+  a, #copy { color: var(--cue); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  select, textarea {
     background: var(--paper);
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    padding: .48rem .64rem;
   }
-
-  .toolbar, .entry-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px 20px;
-  }
-
-  .toolbar { padding: 14px clamp(12px, 3vw, 22px); }
-  h2, .entry-heading label { font-size: .94rem; font-weight: 700; }
-
-  .settings, .examples {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .settings { gap: 8px 15px; }
-
-  .settings label {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  input[type="checkbox"] { margin: 0; accent-color: var(--green); }
-
-  button, select, textarea { font: inherit; color: inherit; }
-
-  button, select {
-    min-height: 36px;
-    padding: 5px 10px;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    background: var(--paper);
-  }
-
-  button, select, summary { cursor: pointer; }
-  button:hover:not(:disabled):not([aria-pressed="true"]), select:hover:not(:disabled) { background: var(--wash); }
-  button:disabled, select:disabled { opacity: .6; cursor: default; }
-
-  button[aria-pressed="true"] {
-    border-color: var(--green);
-    background: var(--green);
-    color: white;
-  }
-
-  :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 
   .stage {
     container-type: inline-size;
     display: grid;
     place-items: center;
-    min-height: clamp(144px, 32vw, 326px);
+    min-height: clamp(132px, 30vw, 320px);
     padding: 14px clamp(8px, 2vw, 24px);
     overflow: auto;
     border-top: 1px solid var(--line);
-    border-radius: 0 0 13px 13px;
-    background: var(--wash);
+    background: var(--board-paper);
   }
 
-  .stage[data-empty] { min-height: clamp(112px, 22vw, 205px); }
-  .stage[data-empty] #board, #empty-preview[hidden] { display: none; }
-  #empty-preview { color: var(--muted); text-align: center; font-size: .95rem; }
+  .stage[data-empty] {
+    min-height: clamp(110px, 15vw, 165px);
+    background: var(--wash);
+  }
+  .stage[data-empty] #board { display: none; }
+  #empty-preview { color: var(--dim); text-align: center; }
 
   #board {
     width: max-content;
     min-height: 1.2em;
-    max-width: none;
     justify-self: start;
     margin-inline: auto;
     color: #202620;
@@ -142,74 +168,85 @@
   }
   #board[data-flipped] { font-feature-settings: "rlig" 1, "ss01" 1; }
 
-  .entry { padding: 14px clamp(12px, 3vw, 22px) 17px; }
-
   #game-text {
     display: block;
     width: 100%;
-    min-height: 3.5em;
-    margin-block: 7px 9px;
-    padding: 9px 11px;
+    min-height: 3.55em;
+    margin-block: .34rem .68rem;
     resize: vertical;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    background: white;
-    font: .94rem/1.45 ui-monospace, Consolas, monospace;
+    font: .94rem/1.5 ui-monospace, Consolas, monospace;
   }
 
-  #game-help, #font-status, #copy-status, #example-note {
-    color: var(--muted);
-    font-size: .875rem;
-    line-height: 1.55;
+  #game-text::placeholder { color: var(--dim); opacity: .95; }
+  :is(.hint, #game-help, #font-status, #copy-status, #example-note) {
+    color: var(--dim);
+    font-size: .9rem;
+    line-height: 1.5;
   }
-
-  #game-help p + p { margin-block-start: 3px; }
+  #game-help p + p { margin-block-start: .15rem; }
   #copy-status:empty, #font-status:empty { display: none; }
-  #copy-status, #font-status { margin-block-start: 5px; }
-  #font-status[data-error] { color: #8f2920; }
-  #example-note { margin-block-start: 7px; color: var(--ink); }
+  #copy-status, #font-status, #example-note { margin-block-start: .43rem; }
+  #font-status[data-error] { color: var(--red); }
+  #example-note { color: var(--cue); }
+  code { color: var(--cue); padding-inline: .14em; }
 
-  .sample-section { margin-block: 22px 28px; }
-  .sample-section h2 { margin-block-end: 8px; }
-  .sample-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .sample-grid button { display: grid; gap: 4px; min-height: 65px; padding: 9px 12px; text-align: left; align-content: start; }
-  .sample-grid span { color: var(--muted); font-size: .85rem; line-height: 1.35; }
-  .sample-grid button[aria-pressed="true"] span { color: white; }
-  .extras { margin-block-start: 12px; }
-  .extras .examples { margin-block-start: 8px; }
-  .shared-play { margin-block-end: 12px; }
-  a { color: var(--green); }
-
-  code {
-    border-radius: 3px;
-    background: var(--wash);
-    padding-inline: 2px;
+  .sample-section { margin-block: 1.3rem 1.5rem; }
+  .sample-section h2 { display: flex; align-items: center; gap: .7rem; margin-block-end: .55rem; }
+  .sample-section h2::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, var(--gold), transparent);
   }
-
-  details {
+  .sample-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(.65rem, 3vw, 2rem);
+  }
+  .sample-grid button {
+    display: grid;
+    align-content: start;
+    min-height: 62px;
+    gap: .23rem;
+    padding: .55rem .45rem .6rem;
+    text-align: left;
+    border-radius: 0;
     border-top: 1px solid var(--line);
-    padding-block-start: 12px;
-    color: var(--muted);
-    font-size: .875rem;
-    line-height: 1.55;
   }
+  .sample-grid strong { font-weight: 500; }
+  .sample-grid span { color: var(--dim); font-size: .86rem; line-height: 1.35; }
 
-  summary { width: fit-content; }
-  details p { margin-block-start: 8px; }
+  details { border-top: 1px solid var(--line); color: var(--dim); font-size: .9rem; }
+  summary { width: fit-content; padding: .6rem .4rem .6rem 0; color: var(--cue); }
+  details p { margin-block-start: .4rem; }
   details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .extras { margin-block-start: .4rem; }
+  .extras .examples { margin-block-start: .23rem; }
+  .shared-play { margin-block-end: .4rem; }
 
   @media (max-width: 520px) {
-    .toolbar { gap: 7px 12px; }
-    .settings { gap: 6px 10px; }
-    .settings, button, select { font-size: .86rem; }
+    .settings { gap: .15rem .55rem; font-size: .86rem; }
+    .masthead nav { gap: .25rem; }
+    .masthead { padding-block: .22rem; }
+    .toolbar { gap: .25rem; }
+    .toolbar h2 { flex-basis: 100%; }
+    .sample-grid { column-gap: .5rem; }
   }
 </style>
 </head>
 <body>
+<header class="masthead">
+  <span class="masthead-name">Chess.ttf</span>
+  <nav aria-label="Project">
+    <a href="https://github.com/cheraghchi/chess.ttf">GitHub</a>
+    <button type="button" id="theme">Light mode</button>
+  </nav>
+</header>
 <main>
   <header class="intro">
     <h1>Chess tester</h1>
-    <p>Type <code>\chess</code> in the game text box to draw the starting position.</p>
+    <p class="author">by Mahdi Cheraghchi</p>
+    <p class="hint">Type <code>\chess</code> in the game text box to draw the starting position.</p>
   </header>
 
   <section class="workspace" aria-labelledby="preview-title">
@@ -33551,6 +33588,7 @@ q+ZayL1WXeJpaRVyFSDjWH1/jUHo4f92LVXjnXUdqecgWqG2cg3xkIyR29esHmvWXGKB3JdDXl2ByFl/
   const flip = document.getElementById("flip");
   const layout = document.getElementById("layout");
   const size = document.getElementById("size");
+  const theme = document.getElementById("theme");
   const copyButton = document.getElementById("copy");
   const fontStatus = document.getElementById("font-status");
   const copyStatus = document.getElementById("copy-status");
@@ -33590,6 +33628,27 @@ q+ZayL1WXeJpaRVyFSDjWH1/jUHo4f92LVXjnXUdqecgWqG2cg3xkIyR29esHmvWXGKB3JdDXl2ByFl/
     if (!input.value.trim()) exampleNote.hidden = true;
     render();
   });
+  const themeKey = "chess.ttf-theme";
+  function displayTheme(light) {
+    document.documentElement.classList.toggle("light", light);
+    theme.textContent = light ? "Dark mode" : "Light mode";
+  }
+
+  try {
+    displayTheme(localStorage.getItem(themeKey) === "light");
+  } catch {
+    displayTheme(false);
+  }
+  theme.addEventListener("click", () => {
+    const light = !document.documentElement.classList.contains("light");
+    displayTheme(light);
+    try {
+      localStorage.setItem(themeKey, light ? "light" : "dark");
+    } catch {
+      // The toggle still applies for this page when storage is unavailable.
+    }
+  });
+
   flip.addEventListener("change", render);
   size.addEventListener("change", render);
   layout.addEventListener("change", () => {
