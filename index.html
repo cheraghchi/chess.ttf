@@ -95,7 +95,7 @@
     padding-block: clamp(1rem, 3vw, 2.35rem) 2.5rem;
   }
 
-  .masthead, .toolbar, .entry-heading, .settings, .examples {
+  .masthead, .toolbar, .entry-heading, .settings, .examples, .mode-examples {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -148,6 +148,7 @@
   }
 
   .settings, .examples { gap: .25rem .65rem; }
+  .mode-examples button { color: var(--cue); padding-inline: .4rem; font-size: .9rem; }
   .settings label { display: inline-flex; align-items: center; gap: .35rem; }
   input[type="checkbox"] { margin: 0; accent-color: var(--gold); }
 
@@ -168,6 +169,7 @@
   button[aria-pressed="true"] { color: var(--cue); background: var(--wash); box-shadow: inset 0 -2px var(--cue); }
 
   a, #copy { color: var(--cue); }
+  #copy { margin-inline-start: auto; }
   :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
   select, textarea {
@@ -230,6 +232,7 @@
   }
 
   #game-text::placeholder { color: var(--dim); opacity: .95; }
+  #mode-entry-help p { margin-block-start: .4rem; }
   :is(.hint, #game-help, #font-status, #copy-status, #example-note) {
     color: var(--dim);
     font-size: .9rem;
@@ -336,6 +339,8 @@
     .masthead { padding-block: .22rem; }
     .toolbar { gap: .25rem; }
     .toolbar h2 { flex-basis: 100%; }
+    .entry-heading { row-gap: 0; }
+    .mode-examples button { padding-inline: .25rem; }
     .sample-grid { column-gap: .5rem; }
   }
 </style>
@@ -360,8 +365,18 @@
       <div class="entry-heading">
         <label for="game-text">Game text</label>
         <button type="button" id="copy" disabled>Copy text</button>
+        <div class="mode-examples" role="group" aria-label="Try an example">
+          <button type="button" data-example="fen" aria-pressed="false">FEN position</button>
+          <button type="button" data-example="puzzle" aria-pressed="false">Play a puzzle</button>
+          <button type="button" data-example="compare" aria-pressed="false">Compare lines</button>
+        </div>
       </div>
-      <textarea id="game-text" rows="2" placeholder="\chess" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-describedby="move-entry-help"></textarea>
+      <textarea id="game-text" rows="2" placeholder="\chess" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-describedby="mode-entry-help move-entry-help"></textarea>
+      <div id="mode-entry-help" class="hint" role="status">
+        <p data-mode-help="fen" hidden>After a space, paste the six FEN fields and finish with <code>;</code>. Try <b>FEN position</b> above for an example.</p>
+        <p data-mode-help="puzzle" hidden>Puzzle 1 opens by default. Type <code>\puzzle;2;</code> or <code>\puzzle;3;</code> to switch.</p>
+        <p data-mode-help="compare" hidden>Enter two move lines separated by <code>|</code>. End each move with a space or <code>;</code>. Try <b>Compare lines</b> above for an example.</p>
+      </div>
     </div>
     <div class="toolbar">
       <h2 id="preview-title">Preview</h2>
@@ -452,9 +467,6 @@
         <button type="button" data-example="material" aria-pressed="false">Scandinavian Defense</button>
         <button type="button" data-example="enpassant" aria-pressed="false">En passant</button>
         <button type="button" data-example="promotion" aria-pressed="false">Pawn promotion</button>
-        <button type="button" data-example="fen" aria-pressed="false">FEN and castling hints</button>
-        <button type="button" data-example="puzzle" aria-pressed="false">Play a puzzle</button>
-        <button type="button" data-example="compare" aria-pressed="false">Compare two lines</button>
         <button type="button" data-example="repetition" aria-pressed="false">Threefold repetition</button>
         <button type="button" data-example="claim" aria-pressed="false">Claim a 50-move draw</button>
         <button type="button" data-example="stalemate" aria-pressed="false">Stalemate</button>
@@ -53426,6 +53438,7 @@ lOczBuyG/Tn7eds/BWub51Pm1v8CXuFDTcQUgwE=
   const fontStatus = document.getElementById("font-status");
   const copyStatus = document.getElementById("copy-status");
   const exampleButtons = document.querySelectorAll("[data-example]");
+  const modeHelp = document.querySelectorAll("[data-mode-help]");
   const chessCommands = new Map();
   for (const mode of ["", "flip", "both", "split", "center"]) {
     const assisted = { mode, noEval: false };
@@ -53435,11 +53448,11 @@ lOczBuyG/Tn7eds/BWub51Pm1v8CXuFDTcQUgwE=
     chessCommands.set(mode + "chess", assisted);
     chessCommands.set("solo" + mode + "chess", noEval);
   }
-  chessCommands.set("fen", { mode: "", special: true });
-  chessCommands.set("no-eval-fen", { mode: "", special: true, noEval: true });
-  chessCommands.set("puzzle", { mode: "", special: true });
-  chessCommands.set("compare", { mode: "", special: true, compare: true });
-  chessCommands.set("no-eval-compare", { mode: "", special: true, compare: true, noEval: true });
+  chessCommands.set("fen", { mode: "", special: "fen" });
+  chessCommands.set("no-eval-fen", { mode: "", special: "fen", noEval: true });
+  chessCommands.set("puzzle", { mode: "", special: "puzzle" });
+  chessCommands.set("compare", { mode: "", special: "compare", compare: true });
+  chessCommands.set("no-eval-compare", { mode: "", special: "compare", compare: true, noEval: true });
   let fontReady = false;
   let fontBytes;
   let monochromeReady = false;
@@ -53452,6 +53465,20 @@ lOczBuyG/Tn7eds/BWub51Pm1v8CXuFDTcQUgwE=
     const match = /^\\([a-z-]+)(?=$|[ ;?])/i.exec(text);
     const command = match && chessCommands.get(match[1].toLowerCase());
     return command && { ...command, length: match[0].length };
+  }
+
+  function incompleteMode(command, text) {
+    if (!command?.special) return;
+    const args = text.slice(command.length).trim();
+    if (command.special === "fen") {
+      const fields = args.split(";", 1)[0].trim().split(/\s+/);
+      if (!args.includes(";") || fields.length !== 6) return "fen";
+    } else if (command.special === "compare") {
+      const lines = args.split("|", 2);
+      if (lines.length !== 2 || lines.some(line => !/[^\s;]/.test(line))) return "compare";
+    } else if (!args.startsWith(";")) {
+      return "puzzle";
+    }
   }
 
   function sizePreview() {
@@ -53476,6 +53503,8 @@ lOczBuyG/Tn7eds/BWub51Pm1v8CXuFDTcQUgwE=
     const command = readCommand(text);
     const mode = command?.mode ?? "";
     const wide = command?.compare || mode === "both" || mode === "split" || mode === "center";
+    const modeNeedingHelp = incompleteMode(command, text);
+    for (const prompt of modeHelp) prompt.hidden = prompt.dataset.modeHelp !== modeNeedingHelp;
 
     const vacant = !fontReady || !text.trim();
     stage.toggleAttribute("data-empty", vacant);
@@ -53497,7 +53526,7 @@ lOczBuyG/Tn7eds/BWub51Pm1v8CXuFDTcQUgwE=
 
   input.addEventListener("input", () => {
     copyStatus.textContent = "";
-    if (!input.value.trim()) exampleNote.hidden = true;
+    exampleNote.hidden = true;
     render();
   });
   const themeKey = "chess.ttf-theme";
