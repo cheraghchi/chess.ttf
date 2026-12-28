@@ -18,6 +18,11 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.352 · Add eval-solo and eval-flip-solo to show the evaluation bar and
+        label when playing against the font.
+
+1.351 · Hide the evaluation bar and label in both solo modes.
+
 1.350 · Add solo play as White or Black. Chess chooses an automatic reply
         and records it in the score using OpenType shaping. The player
         supplies both opening moves when playing as Black.

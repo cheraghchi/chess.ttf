@@ -4,7 +4,7 @@
 
 [![Chess.ttf renders the Italian Game from typed moves](chess-social-card.png)](https://mahdi.ch/chess.ttf/)
 
-[Get Chess.ttf](Chess.ttf) · Version 1.350 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.352 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
 **`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules validate moves, handle castling, en passant, and promotion, detect check and checkmate, and draw the board and score with an evaluation bar and ranked move hints. Draw support includes stalemate, recognized dead positions, and move-count and repetition draws. Play against the font, load a custom position, solve an in-font puzzle, or compare two continuations in the same line. A compatible editor applies the rules through normal text shaping.
 
@@ -44,12 +44,12 @@ Each two-board game view shows the same position twice, with White at the bottom
 
 ### Play against the font
 
-| Command | Your side | First turn |
-| --- | --- | --- |
-| `\solo` | White | Enter White’s first move. |
-| `\flip-solo` | Black | Enter White’s opening move and your Black reply. The board shows Black at the bottom. |
+| Your side | Without an evaluation bar | With an evaluation bar | First turn |
+| --- | --- | --- | --- |
+| White | `\solo` | `\eval-solo` | Enter White’s first move. |
+| Black | `\flip-solo` | `\eval-flip-solo` | Enter White’s opening move and your Black reply. The board shows Black at the bottom. |
 
-Enter moves in algebraic notation and finish each with a space or semicolon. In `\solo`, type your White moves. Try `\solo;e4;` to see Black’s first reply. In `\flip-solo`, start with both opening moves, for example `\flip-solo;e4;e5;`. The font plays White’s second move. Continue by typing your Black moves. After each legal move by your side, the font adds its reply to the score.
+Enter moves in algebraic notation and finish each with a space or semicolon. When playing White, try `\solo;e4;` to see Black’s first reply. When playing Black, try `\flip-solo;e4;e5;`. The font plays White’s second move. Continue by typing your own moves. After each legal move by your side, the font adds its reply to the score. Start with `\eval-solo;e4;` or `\eval-flip-solo;e4;e5;` to see the evaluation bar during the game.
 
 The font searches legal replies starting near the center and ranks the candidates it finds by material, exposed pieces, and development. Solo replies and manually requested suggestions can differ. The opponent can castle, promotes to a queen, and checks en passant when it has no other legal move. The same input in the same release gives the same game. Edit an earlier move to replay the line with new replies. Keep the solo keyword when you copy your game text so the font can replay both sides. Play stops at checkmate, stalemate, a recognized terminal draw, or the move limit. The score counts both sides toward that limit.
 

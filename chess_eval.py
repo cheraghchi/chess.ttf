@@ -161,7 +161,7 @@ def definitions(panels):
         ], extension=False),
     ]
     if "panelHintsTurn" in panels:
-        yields.append("@EvalSeedScan = [@Upright @Inverted @ChessOptionMarks scoreOpened];")
+        yields.append("@EvalSeedScan = [@Upright @Inverted @ChessOptionMarks soloHideEval scoreOpened];")
         yields += named_lookup("evalSeedEvenShortlist", [
             f"    sub {panel} by {panel} {_bar_name(style, 0)} {_label_name(0)};"
             for panel, style in (("panelHintsTurn", WHITE_BOTTOM), ("flippanelHintsTurn", BLACK_BOTTOM))
@@ -188,9 +188,10 @@ def definitions(panels):
 
 
 def program(shortlist_start=None):
+    hidden = "[chessUnassisted soloHideEval]" if shortlist_start is not None else "chessUnassisted"
     seed = [
-        "    ignore sub chessUnassisted scoreOpened @EvalPanels';",
-        "    ignore sub chessUnassisted reverseFlag scoreOpened @EvalPanels';",
+        f"    ignore sub {hidden} scoreOpened @EvalPanels';",
+        f"    ignore sub {hidden} reverseFlag scoreOpened @EvalPanels';",
     ]
     seed_scope = "0"
     if shortlist_start is not None:

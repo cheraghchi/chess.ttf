@@ -13,8 +13,14 @@ import chess_turn_display as display
 import chess_turn_rank as rank
 from san_lex import promotion_coordinate
 
-COMMANDS = (("solo", "sanStartSolo"), ("flip-solo", "sanStartFlipSolo"))
+COMMANDS = (
+    ("solo", "sanStartSolo"),
+    ("flip-solo", "sanStartFlipSolo"),
+    ("eval-solo", "sanStartEvalSolo"),
+    ("eval-flip-solo", "sanStartEvalFlipSolo"),
+)
 SIDES = ("soloHumanWhite", "soloHumanBlack")
+HIDE_EVAL = "soloHideEval"
 PARK = "soloPark"
 IDLE = "soloIdle"
 FROZEN = tuple(name("soloFrozen", 0, piece) for piece in PIECES)
@@ -24,12 +30,18 @@ SLOTS = ("soloKindSlot", "soloOriginSlot", "soloTargetSlot")
 
 
 def glyph_names():
-    return (*SIDES, PARK, IDLE, opening_book.DONE, *FROZEN, *STOP, *SLOTS, *prepare.SEARCHES, *moves.glyph_names())
+    return (*SIDES, HIDE_EVAL, PARK, IDLE, opening_book.DONE, *FROZEN, *STOP, *SLOTS,
+            *prepare.SEARCHES, *moves.glyph_names())
 
 
 def orientations():
-    return [f"    sub {starter} by {side} {reverse}sanStart;"
-            for (_, starter), side, reverse in zip(COMMANDS, SIDES, ("", "reverseFlag "))]
+    white, black = SIDES
+    return [
+        f"    sub sanStartSolo by {HIDE_EVAL} {white} sanStart;",
+        f"    sub sanStartFlipSolo by {HIDE_EVAL} {black} reverseFlag sanStart;",
+        f"    sub sanStartEvalSolo by {white} sanStart;",
+        f"    sub sanStartEvalFlipSolo by {black} reverseFlag sanStart;",
+    ]
 
 
 def _lookup(label, rules, flag="0"):
@@ -76,7 +88,7 @@ def definitions(diagnostics_program):
         *moves.definitions(diagnostics_program),
         *castle.definitions(),
         *en_passant.definitions(),
-        f"@SoloMarks = [@SoloSides {PARK} {IDLE} {opening_book.DONE} {' '.join(FROZEN)} @SoloSearches @SoloMoveMarks];",
+        f"@SoloMarks = [@SoloSides {HIDE_EVAL} {PARK} {IDLE} {opening_book.DONE} {' '.join(FROZEN)} @SoloSearches @SoloMoveMarks];",
         "@SoloQueueScan = [@SoloSearches @SoloWinners];",
         *_lookup("soloInstallPark", [f"    sub panel by panel {PARK};"]),
         *_lookup("soloMarkSearch", [f"    sub {PARK} by {prepare.SEARCH} {rank.OPEN};"]),

@@ -314,7 +314,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         eval_flip = chess_eval.flip_program()
         option_cleanup = named_lookup("clearChessOptions", [
             "    sub @ChessOptionMarks by NULL;",
-            *(["    sub @SoloSides by NULL;"] if hints else []),
+            *([f"    sub [@SoloSides {chess_solo.HIDE_EVAL}] by NULL;"] if hints else []),
         ], extension=False)
         last_move_definitions = chess_last_move.view_definitions(panel_labels)
         last_move_program = chess_last_move.view_program(panel_labels)
@@ -403,7 +403,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.350" if history else "1.000"
+    version = "1.352" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -545,6 +545,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
                         "Type backslash fen for position setup, backslash puzzle for a tactic, or backslash compare for two independent move lines. "
                         "Use backslash solo to play against the font as White, or backslash flip-solo to play as Black. "
                         "When playing as Black, enter both opening moves before the font replies as White. "
+                        "Use backslash eval-solo or backslash eval-flip-solo to show the evaluation bar during solo play. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
                         "Add the no-eval- prefix to any game keyword to play with the evaluation and move hints hidden. "
