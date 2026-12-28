@@ -101,9 +101,18 @@ def pack_gsub(font, *, verbose=True):
     # The list remains the same size and order for logical references.
     distinct = list(dict.fromkeys(lookup_keys))
     directory_size = 2 + 2 * len(lookups)
-    max_wrap, offsets, wrappers, cut, bank, tail = _place_lookup_records(
-        distinct, directory_size, len(children),
-    )
+    try:
+        placement = _place_lookup_records(distinct, directory_size, len(children))
+    except OverflowError:
+        # Only a lookup's start needs to fit in the directory. Put the
+        # longest record last so its trailing offsets can extend past it.
+        longest = max(distinct, key=lambda key: len(key[1]) + len(key[2]))
+        if distinct[-1] == longest:
+            raise
+        distinct.remove(longest)
+        distinct.append(longest)
+        placement = _place_lookup_records(distinct, directory_size, len(children))
+    max_wrap, offsets, wrappers, cut, bank, tail = placement
     lookup_at = dict(zip(distinct, offsets))
     max_lut = offsets[-1]
     wrapper_end = max(wrappers) + 8

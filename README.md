@@ -4,15 +4,15 @@
 
 [![Chess.ttf renders the Italian Game from typed moves](chess-social-card.png)](https://mahdi.ch/chess.ttf/)
 
-[Get Chess.ttf](Chess.ttf) · Version 1.341 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
+[Get Chess.ttf](Chess.ttf) · Version 1.350 · Created by **Mahdi Cheraghchi** · [SIL Open Font License 1.1](OFL.txt)
 
-**`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules validate moves, handle castling, en passant, and promotion, detect check and checkmate, and draw the board and score with an evaluation bar and ranked move hints. Draw support includes stalemate, recognized dead positions, and move-count and repetition draws. Load a custom position, solve an in-font puzzle, or compare two continuations in the same line. A compatible editor applies the rules through normal text shaping. Players choose their moves.
+**`Chess.ttf` is a chess engine inside a single TrueType font.** Its OpenType rules validate moves, handle castling, en passant, and promotion, detect check and checkmate, and draw the board and score with an evaluation bar and ranked move hints. Draw support includes stalemate, recognized dead positions, and move-count and repetition draws. Play against the font, load a custom position, solve an in-font puzzle, or compare two continuations in the same line. A compatible editor applies the rules through normal text shaping.
 
 Chess was created by Mahdi Cheraghchi using generative AI tools.
 
 The editor keeps the original move text editable and syncs that text during shared play. Each player's copy of the font works out the position and draws the game locally. Outside a game line, Chess works as a regular Inter-based sans serif.
 
-[Quick start](#quick-start) · [Commands and notation](#commands-and-notation) · [Evaluation bar](#evaluation-bar) · [Legal move queries](#legal-move-queries) · [Draws](#draws) · [Custom positions and puzzles](#custom-positions-puzzles-and-comparisons) · [Flip the board](#flip-the-board) · [Play with two people](#play-with-two-people) · [Install by platform](#install-by-platform) · [App settings](#app-settings) · [Browser preview](#browser-preview) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works) · [Build from source](#build-from-source)
+[Quick start](#quick-start) · [Commands and notation](#commands-and-notation) · [Play against the font](#play-against-the-font) · [Evaluation bar](#evaluation-bar) · [Legal move queries](#legal-move-queries) · [Draws](#draws) · [Custom positions and puzzles](#custom-positions-puzzles-and-comparisons) · [Flip the board](#flip-the-board) · [Play with two people](#play-with-two-people) · [Install by platform](#install-by-platform) · [App settings](#app-settings) · [Browser preview](#browser-preview) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works) · [Build from source](#build-from-source)
 
 ## Quick start
 
@@ -40,15 +40,28 @@ Type or paste moves with the same command. Numbers are optional and can appear o
 | Both boards with each bottom player's moves beside their board | `\split-chess` | `\no-eval-split-chess` |
 | Both boards with the shared two-column score in the middle | `\center-chess` | `\no-eval-center-chess` |
 
-No complete keyword is the beginning of another. Each two-board view shows the same position twice, with White at the bottom on the left and Black at the bottom on the right.
+Each two-board game view shows the same position twice, with White at the bottom on the left and Black at the bottom on the right.
+
+### Play against the font
+
+| Command | Your side | First turn |
+| --- | --- | --- |
+| `\solo` | White | Enter White’s first move. |
+| `\flip-solo` | Black | Enter White’s opening move and your Black reply. The board shows Black at the bottom. |
+
+Enter moves in algebraic notation and finish each with a space or semicolon. In `\solo`, type your White moves. Try `\solo;e4;` to see Black’s first reply. In `\flip-solo`, start with both opening moves, for example `\flip-solo;e4;e5;`. The font plays White’s second move. Continue by typing your Black moves. After each legal move by your side, the font adds its reply to the score.
+
+The font searches legal replies starting near the center and ranks the candidates it finds by material, exposed pieces, and development. Solo replies and manually requested suggestions can differ. The opponent can castle, promotes to a queen, and checks en passant when it has no other legal move. The same input in the same release gives the same game. Edit an earlier move to replay the line with new replies. Keep the solo keyword when you copy your game text so the font can replay both sides. Play stops at checkmate, stalemate, a recognized terminal draw, or the move limit. The score counts both sides toward that limit.
+
+Use a manual-play command such as `\chess` for repetition draws. Solo tracks the move-count rule, stalemate, and recognized dead positions.
 
 ### Play without assistance
 
-Use the `no-eval-` prefix after the backslash to hide the engine’s evaluation bar and both move queries for the entire game. The font still validates moves, shows check and checkmate, and keeps the score and last-move highlights.
+For games where people choose both sides’ moves, use the `no-eval-` prefix after the backslash to hide the engine’s evaluation bar and both move queries. The font still validates moves, shows check and checkmate, and keeps the score and last-move highlights.
 
 Try `\no-eval-chess;e4;d5;exd5;`. For two players sharing a document, start with `\no-eval-both-chess` so each player has their own orientation without engine assistance.
 
-Earlier compact Chess keywords and `solo` Chess keywords still work. To reopen a score saved with an earlier PGN keyword, replace it with the Chess command for the same view and finish the last move with a space or semicolon.
+Earlier compact Chess keywords and the old unassisted aliases, such as `\solochess`, still work. To reopen a score saved with an earlier PGN keyword, replace it with the Chess command for the same view and finish the last move with a space or semicolon.
 
 ### Enter and edit moves
 
@@ -224,7 +237,7 @@ The current font was checked in HarfBuzz, macOS Core Text and AppKit, and browse
 
 ## Browser preview
 
-Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Choose **Chess game** beside **Game text** or type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. Its JavaScript updates the editable preview. Move validation, puzzles, and board rendering run in the font. The Italian Game shows ranked suggestions. Under **More examples**, try en passant or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Choose **FEN position**, **Play a puzzle**, or **Compare lines** beside **Game text** for the interactive examples. Use **Layout** to switch among the five regular board views and **Monochrome fallback** to preview the font’s regular outlines with the color layers disabled. **Fit** uses the same pixel-aligned board size in both previews. On narrow screens the preview can scroll to keep the pieces readable. **Copy text** copies the editable game line so you can share it or open it in another editor.
+Open the [live tester](https://mahdi.ch/chess.ttf/) or open [index.html](index.html) locally to use it offline. Choose **Chess game** beside **Game text** or type `\chess` in the empty box to draw the starting position. The page embeds the release font and loads it for the preview. Its JavaScript updates the editable preview. Solo replies, move validation, puzzles, and board rendering run in the font. The Italian Game shows ranked suggestions. Under **More examples**, start a solo game as either color, try en passant, or start an unassisted game. Other examples include an evaluation swing, opposite-side castling, double check, checkmate, illegal and ambiguous moves, a full championship game, and ordinary text. Choose **FEN position**, **Play a puzzle**, or **Compare lines** beside **Game text** for the interactive examples. Use **Layout** to switch among the five regular board views and **Monochrome fallback** to preview the font’s regular outlines with the color layers disabled. **Fit** uses the same pixel-aligned board size in both previews. On narrow screens the preview can scroll to keep the pieces readable. **Copy text** copies the editable game line so you can share it or open it in another editor.
 
 ### Host the tester on GitHub Pages
 

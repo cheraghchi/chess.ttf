@@ -18,6 +18,10 @@ reference/SOURCES.md for the exact source files and checksums.
 
 Release history
 ---------------
+1.350 · Add solo play as White or Black. Chess chooses an automatic reply
+        and records it in the score using OpenType shaping. The player
+        supplies both opening moves when playing as Black.
+
 1.341 · Show setup instructions when the FEN keyword is entered. Put the
         FEN, puzzle, and comparison examples beside the game text box.
         Skip repetition work when a record is too short for a third

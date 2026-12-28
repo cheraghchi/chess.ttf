@@ -23,7 +23,7 @@ def _bishop_color(light):
             if (sum(divmod(square, SIDE)) % 2 == 1) == light}
 
 
-def _pawn_fences():
+def _pawn_fences(scored=False):
     # Eight opposed pairs staggered across neighboring files cannot advance
     # or capture. A king stays on its side: any opposing pawn it could reach
     # is guarded by a neighboring pawn. Without EP the wall cannot open.
@@ -34,8 +34,10 @@ def _pawn_fences():
                 square = (base + (file + parity) % 2) * SIDE + file
                 pawns[square] = name("tile", square, "P")
                 pawns[square + SIDE] = name("tile", square + SIDE, "p")
-            white_king = group(name("tile", square, "K") for square in range(base * SIDE))
-            black_king = group(name("tile", square, "k") for square in range((base + 3) * SIDE, SLOTS))
+            king_states = ("tile", "sanWatch", "sanBadWatch") if scored else ("tile",)
+            white_king = group(name(state, square, "K") for state in king_states for square in range(base * SIDE))
+            black_king = group(name(state, square, "k") for state in king_states
+                               for square in range((base + 3) * SIDE, SLOTS))
             yield " ".join((white_king, *(pawns[i] for i in sorted(pawns)), black_king))
 
 
@@ -84,6 +86,7 @@ def _replay_definitions():
     result = [
         f"@DrawReplayMark = [{REPLAY_DEAD}];",
         f"@DrawReplayAll = [@DrawNonKings {REPLAY_DEAD}];",
+        "@DrawScoredFence = [@DrawFencePieces @SanSafetyWatch @SanSafetyBadWatch];",
         *named_lookup("drawFlagDeadReplay", [
             f"    sub sanCommit{side} by {REPLAY_DEAD} sanCommit{side};" for side in SIDES
         ], extension=False),
@@ -93,8 +96,8 @@ def _replay_definitions():
         ], lookup_flag="UseMarkFilteringSet @DrawReplayMark", extension=False),
         *named_lookup("drawReplayFence", [
             f"    sub {fence} [sanCommitW sanCommitB]' lookup drawFlagDeadReplay;"
-            for fence in _pawn_fences()
-        ], lookup_flag="UseMarkFilteringSet @DrawFencePieces", extension=False),
+            for fence in _pawn_fences(scored=True)
+        ], lookup_flag="UseMarkFilteringSet @DrawScoredFence", extension=False),
     ]
     for color in ("Light", "Dark"):
         incompatible = f"@DrawExcept{color}Bishops"
@@ -112,14 +115,14 @@ def _replay_definitions():
     ], lookup_flag="UseMarkFilteringSet @DrawReplayAll", extension=False)
 
 
-def replay_probe(ply):
+def replay_rules():
     """Recheck material only after a capture or promotion changes it."""
     probe = "@SANCommit' lookup drawReplayLight lookup drawReplayDark lookup drawReplayKnight lookup drawReplayFence"
-    return named_lookup(f"drawReplayProbe{ply:02}", [
+    return [
         f"    sub {probe} @SANCapture;",
         f"    sub {probe} @SANAnyKind @SANQualifiers @SANPromotionCoordinates;",
         "    sub @SANCommit' lookup drawReplayFence sanKind.P;",
-    ], extension=False)
+    ]
 
 
 def _initial_definitions():

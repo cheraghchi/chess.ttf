@@ -88,15 +88,13 @@ def definitions(history=False):
     return result
 
 
-def find():
+def find_and_allow():
     for i in range(SLOTS):
         lanes = [line for line, slots in LINES.items() if len(slots) >= 3 and i in slots]
         if lanes:
-            lookups = " ".join(f"lookup testSanPin{line}" for line in lanes)
+            lookups = " ".join(
+                f"lookup {label}{line}"
+                for label in ("testSanPin", "confirmSanPin")
+                for line in lanes
+            )
             yield f"    sub {at(i, MOVERS, ('sanYes',))}' {lookups};"
-
-
-def allow():
-    for line, cells in LINES.items():
-        if len(cells) >= 3:
-            yield f"    sub {lane_class(line, 'Subject')}' lookup confirmSanPin{line};"

@@ -141,7 +141,7 @@ def definitions():
     return lines
 
 
-def initialize():
+def initialize(solo=False):
     from chess_fen import BLACK_QUEUE
 
     tail = ' '.join(f'@Sq{i:02}' for i in range(1, SLOTS))
@@ -152,13 +152,17 @@ def initialize():
     # announced eighth move, which is necessarily at least one glyph.
     parsed = '[@SANAnyKind @SANQualifiers @SANMoveCoordinates @SANAnnotations @CastleNotation sanDrawClaim sanProposedDrawClaim]'
     potential_moves = ' '.join([parsed] * 8)
+    solo_gate = [f"    ignore sub @SoloSides {flip}panel {FIRST_NORMAL}';"
+                 for flip in ('', 'reverseFlag ')] if solo else []
+    scope = '[@RepeatGate @PuzzleControls' + (' @SoloSides]' if solo else ']')
     count = _lookup('repetitionInitializeCount', [
         f"    ignore sub @PuzzleControls panel {FIRST_NORMAL}';",
         f"    ignore sub @PuzzleControls reverseFlag panel {FIRST_NORMAL}';",
+        *solo_gate,
         f"    sub {FIRST_NORMAL}' {exact_ep.applications()} lookup repetitionStartFENEpoch {tail} {group(exact_ep.INITIAL)} {potential_moves};",
         f"    sub {FIRST_NORMAL}' lookup repInsertCount0 {tail} {opening_queue} {potential_moves};",
         f"    sub {POTENTIAL}' lookup repetitionClearGate;",
-    ], 'UseMarkFilteringSet [@RepeatGate @PuzzleControls]')
+    ], f'UseMarkFilteringSet {scope}')
     # Match each square independently so adding its piece head has no effect
     # on the next square's lookup index on either shaping platform.
     history = _lookup('repetitionInitializeBoard', [

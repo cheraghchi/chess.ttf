@@ -35,7 +35,7 @@ def definitions():
             f"    sub {before} @SAN{side}Queue' lookup drawClaimStop{side} {CLAIM_TOKEN}' lookup {label};"
             for side in ("White", "Black")
         ], lookup_flag=f"UseMarkFilteringSet {filter_set}", extension=False)
-    return rules + _proposed_definitions() + proposed_repetition.definitions()
+    return rules + _proposed_definitions() + _settle_proposed() + proposed_repetition.definitions()
 
 
 def _proposed_definitions():
@@ -71,20 +71,27 @@ def replay(ply=None):
     ], extension=False)
 
 
-def arm_proposed(ply):
+def arm_proposed(ply, solo=False):
     """Allow a complete announced move into the existing legality trial."""
     clocks = (f"{TENS[9]} {UNITS[-1]}", f"{group(TENS[10:15])} @DrawClockUnits")
     formats = ("@SANAnyKind @SANQualifiers @SANMoveCoordinates", "@CastleNotation")
-    return named_lookup(f"drawArmProposed{ply:02}", [
+    entries = []
+    marks = "@DrawClockMarks"
+    if solo:
+        import chess_solo
+        # Publish the opponent's notation before the move-selection lookup.
+        entries.extend(chess_solo.select(ply))
+        marks = f"[@DrawClockMarks {chess_solo.PARK} @SoloSearches]"
+    return named_lookup(f"drawArmProposed{ply:02}", entries + [
         f"    sub {before} @SANQueues {PROPOSED_CLAIM_TOKEN}' {notation} by {PROPOSED_READY};"
         for before in clocks for notation in formats
     ] + [
         f"    sub @SANQueues {PROPOSED_CLAIM_TOKEN}' {notation} by {proposed_repetition.READY};"
         for notation in formats
-    ], lookup_flag="UseMarkFilteringSet @DrawClockMarks", extension=False)
+    ], lookup_flag=f"UseMarkFilteringSet {marks}", extension=False)
 
 
-def settle_proposed(ply):
+def _settle_proposed():
     """Resolve the safety trial before any placement, last move, or score writes."""
     from chess_castle import CASTLES
 
@@ -100,7 +107,7 @@ def settle_proposed(ply):
         rejected = group([queued, *trials, f"sanTrial{side}", f"sanCommit{side}", f"sanCommit{side}EP",
                           f"sanIllegal{side}", f"sanAmbig{side}"])
         rules.append(f"    sub {rejected}' lookup drawRefuseProposed{side} {PROPOSED_READY}' lookup drawUnarmProposed;")
-    return named_lookup(f"drawSettleProposed{ply:02}", rules,
+    return named_lookup("drawSettleProposed", rules,
                         lookup_flag="UseMarkFilteringSet @DrawProposedMarker", extension=False)
 
 

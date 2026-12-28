@@ -16,6 +16,38 @@ def glyphs():
     yield from ((glyph, None, 0) for glyph in (*TRIAL_FROM, *TRIAL_TO, *BACKUPS))
 
 
+def idle_board_definitions(panels):
+    """Reuse the inverted outlines to park boards during inactive probes."""
+    result = []
+    opening = group(panels)
+    half = SLOTS // 2
+    for label, squares in (("Lower", range(half)), ("Upper", range(half, SLOTS))):
+        cells = tuple(f"@Sq{i:02}" for i in squares)
+        scope = f"@TurnIdleBoard{label}Scope"
+        result.append(f"{scope} = [{' '.join(cells)}];")
+        marked = " ".join(f"{cell}' lookup flipArt" for cell in cells)
+        result += named_lookup(f"turnIdleBoard{label}", [
+            f"    sub {opening}' {marked};",
+        ], lookup_flag=f"UseMarkFilteringSet {scope}", extension=False)
+    return result
+
+
+def idle_board_start(panels):
+    """Keep live shortlist positions visible to the expensive check probes."""
+    opening = group(panels)
+    return named_lookup("turnParkIdleBoard", [
+        f"    ignore sub {opening}' @Queue @TurnQueries;",
+        f"    sub {opening}' lookup turnIdleBoardLower lookup turnIdleBoardUpper;",
+    ], lookup_flag="IgnoreMarks", extension=False)
+
+
+def idle_board_end():
+    """Restore ordinary tiles before applying the user's board orientation."""
+    return named_lookup("turnRestoreIdleBoard", [
+        "    sub @Inverted by @Upright;",
+    ], extension=False)
+
+
 def definitions():
     result = [
         f"@TurnCheckOrigins = {group(TRIAL_FROM)};",

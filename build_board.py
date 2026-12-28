@@ -253,7 +253,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         if history:
             delimiters = {"uni0020", "uni003B", "uni003F", *extra_spaces}
             continuations = tuple(dict.fromkeys(glyph for glyph in cmap.values() if glyph not in delimiters))
-            san_definitions += san_game.command_definitions(continuations)
+            san_definitions += san_game.command_definitions(continuations, solo=hints)
             san_definitions += chess_draw_clock.definitions()
             san_definitions += chess_repetition.definitions()
             san_definitions += chess_draw_claim.definitions()
@@ -261,25 +261,30 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
             san_definitions += chess_puzzle.definitions()
             san_definitions += chess_compare.definitions()
         san_setup = san_game.setup([state_name("cell", piece) for piece in START], history=history,
-                                   extra_spaces=extra_spaces)
+                                   extra_spaces=extra_spaces, solo=hints)
         san_program = san_game.program(san_turns, filter_pinned, history=history, draw_material=hints,
-                                       keep_castle_rights=hints)
+                                       keep_castle_rights=hints, solo=hints)
     paint_queue = "[@Queue @SANQueues]" if san_turns else "@Queue"
     hints_defs, hints_parse, hints_checks, hints_show, hints_positions = [], [], [], [], []
     ep_query_program = []
+    solo_definitions = []
     if hints:
         import chess_castle
         import chess_castle_query
         import chess_ep_query
         import chess_legal
+        import chess_solo
         import chess_turn
         panel_labels.update(chess_legal.VIEW_LABELS | chess_turn.display.VIEW_LABELS)
         analysis_states.update(chess_legal.states() | chess_turn.states())
         hints_defs = chess_ep_query.definitions() + chess_legal.definitions() + chess_turn.definitions(panel_labels)
         hints_defs += chess_draw.definitions()
+        hints_defs += chess_turn.checks.idle_board_definitions(panel_labels)
         hints_parse = chess_legal.parse() + chess_turn.parse()
         ep_query_program = chess_ep_query.program() + chess_castle_query.program() + chess_castle.clear()
-        hints_checks = chess_turn.checks.program()
+        hints_checks = (chess_turn.checks.idle_board_start(panel_labels)
+                        + chess_turn.checks.program() + chess_turn.checks.idle_board_end())
+        solo_definitions = chess_solo.definitions(diagnostics_program)
         query_panels = [panel for panel in panel_labels if panel not in drawn_panels]
         panels = [*query_panels, *["flip" + key for key in query_panels]]
         hints_show = chess_legal.finish(panels, history) + chess_turn.finish(panels, history)
@@ -287,7 +292,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
     flip_panels = ["flip" + key for key in panel_labels]
     gdef = [
         "@CellMarks = [@Normal @Board" + (" @HistoryMarks @Inverted @DualTiles @CastleRights @EvalMarks @LastMoveMarks @ChessOptionMarks @DrawClockMarks @RepetitionMarks @DrawClaimMarks @FenMarks @PuzzleControls" if history else "")
-        + (" @HintMarks @TurnMarks @EpQueryMarks @DrawMarks" if hints else "") + "];",
+        + (" @HintMarks @TurnMarks @EpQueryMarks @DrawMarks @SoloMarks" if hints else "") + "];",
         "table GDEF { GlyphClassDef , , @CellMarks, ; } GDEF;",
     ]
     cursor, positions = [], []
@@ -309,6 +314,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
         eval_flip = chess_eval.flip_program()
         option_cleanup = named_lookup("clearChessOptions", [
             "    sub @ChessOptionMarks by NULL;",
+            *(["    sub @SoloSides by NULL;"] if hints else []),
         ], extension=False)
         last_move_definitions = chess_last_move.view_definitions(panel_labels)
         last_move_program = chess_last_move.view_program(panel_labels)
@@ -360,7 +366,7 @@ def make_layout(turn_count, diagnose=True, san_turns=0, filter_pinned=True, hist
     ]
     return "\n".join([*make_definitions(analysis_states), glyph_class("Upright", upright),
                       glyph_class("Inverted", inverted), define_flip,
-                      *diagnostics_defs, *san_definitions, *hints_defs, *view_definitions, *eval_definitions,
+                      *diagnostics_defs, *san_definitions, *hints_defs, *solo_definitions, *view_definitions, *eval_definitions,
                       *last_move_definitions,
                       *gdef, *program, *positions, *hints_positions])
 
@@ -397,7 +403,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
     postscript_name = "Chess-Regular" if san_turns else "MoveRelay-Regular"
     panel_width = HISTORY_ADVANCE if history else PANEL_WIDTH
     license_fields = {}
-    version = "1.341" if history else "1.000"
+    version = "1.350" if history else "1.000"
     input_size = 230 if history else 480
 
     def square_drawing(file, rank, piece):
@@ -411,7 +417,7 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
         analysis_states.update(san_game.states(filter_pinned, history=history))
         license_fields = chess_type.license_name_fields()
         descriptions = san_game.glyphs_with_text()
-        for name in dict.fromkeys(san_game.glyph_names(history)):
+        for name in dict.fromkeys(san_game.glyph_names(history, solo=history and diagnose)):
             value = descriptions.get(name, san_game.san_lex.fallback_text(name))
             if value:
                 preview = pathops.Path()
@@ -537,6 +543,8 @@ def main(turn_count=40, diagnose=True, san_turns=0, output=None, filter_pinned=T
                         "Chess accepts standard algebraic notation for castling, en passant, and pawn promotion. "
                         "The font reports stalemate, supported dead positions, move-count draws, and exact repetitions up to eight half-moves apart. "
                         "Type backslash fen for position setup, backslash puzzle for a tactic, or backslash compare for two independent move lines. "
+                        "Use backslash solo to play against the font as White, or backslash flip-solo to play as Black. "
+                        "When playing as Black, enter both opening moves before the font replies as White. "
                         "The evaluation bar scores material and central occupation. "
                         "A trailing question mark ranks a shortlist of legal moves in algebraic notation. "
                         "Add the no-eval- prefix to any game keyword to play with the evaluation and move hints hidden. "

@@ -37,6 +37,7 @@ def definitions():
             f"    sub {TENS[-1]} {UNITS[0]} @SANWhiteQueue' by {STOPPED[0]};",
             f"    sub {TENS[-1]} {UNITS[0]} @SANBlackQueue' by {STOPPED[1]};",
         ], lookup_flag="UseMarkFilteringSet @DrawClockMarks", extension=False),
+        *_update_definitions(),
     ]
 
 
@@ -53,15 +54,15 @@ def stop_ready(stage):
     ], extension=False)
 
 
-def update(ply):
+def _update_definitions():
     # Only the accepted move still has an unconsumed commit glyph. Score
     # marks, indexed board squares, and the rights marks are filtered out.
-    return named_lookup(f"drawClockUpdate{ply:02}", [
+    return named_lookup("drawClockUpdateCommitted", [
         "    sub @DrawClockTens' lookup drawClockResetTens @DrawClockUnits' lookup drawClockResetUnits"
         " @SANCommit @DrawClockResetMoves;",
         f"    sub @DrawClockTens' lookup drawClockAdvanceTens {UNITS[-1]}' lookup drawClockAdvanceUnits"
         " @SANCommit @DrawClockQuietMoves;",
-        "    sub @DrawClockUnits' lookup drawClockAdvanceUnits @SANCommit @DrawClockQuietMoves;",
+        "    sub @DrawClockTens' @DrawClockUnits' lookup drawClockAdvanceUnits @SANCommit @DrawClockQuietMoves;",
     ], lookup_flag="UseMarkFilteringSet @DrawClockMarks", extension=False)
 
 
